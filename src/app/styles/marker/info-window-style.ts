@@ -1,97 +1,271 @@
 import { Marker } from '../../interface/Marker';
-import { createParagraphHTML, getParagraphDetails, linkSuccess } from './paragraph-base-style';
+import { createParagraphHTML, getParagraphDetails } from './paragraph-base-style';
 
-/**
- * Generates HTML content for an InfoWindow associated with a given marker. This function constructs the content by 
- * combining marker details, including type, name, and additional paragraphs of information. It also includes an 
- * interactive section for viewing vakuf images and a support message for submitting better images.
- *
- * The function starts by retrieving paragraph details for the marker, converting these details into HTML paragraphs. 
- * It then constructs the overall HTML structure for the InfoWindow, which includes a header with the vakuf name and 
- * an icon indicating the type of vakuf (e.g., mosque or land parcel). Additionally, it provides a link to toggle 
- * visibility of the vakuf image and another link to expand a message offering users the ability to submit their own 
- * images if they have a better one.
- *
- * @param {Marker} marker - The marker object containing details about the vakuf, including its type, name, 
- *                                image URL, and other relevant information used to populate the InfoWindow content.
- * @returns {string} The fully constructed HTML content for the InfoWindow, ready to be displayed to the user.
- */
-export function infoWindowStyle(marker: Marker) {
+function escapeHtml(value: string | null | undefined): string {
+  if (!value) {
+    return '';
+  }
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildDirectionsUrl(
+  position?: google.maps.LatLngLiteral | google.maps.LatLng | null,
+): string {
+  if (!position) {
+    return '';
+  }
+
+  const lat = typeof position.lat === 'function' ? position.lat() : position.lat;
+  const lng = typeof position.lng === 'function' ? position.lng() : position.lng;
+
+  if (typeof lat !== 'number' || typeof lng !== 'number') {
+    return '';
+  }
+
+  const params = new URLSearchParams({
+    api: '1',
+    destination: `${lat},${lng}`,
+  });
+
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+function buildMailtoUrl(vakufName?: string): string {
+  const subject = encodeURIComponent(`Fotografija vakufa: ${vakufName ?? ''}`);
+  return `mailto:dev.ervinpepic@gmail.com?subject=${subject}`;
+}
+
+export function infoWindowStyle(marker: Marker, isMobile = false): string {
+  const isMosque = marker.vakufType === 'Džamija';
+  const safeName = escapeHtml(marker.vakufName);
+  const safeType = escapeHtml(marker.vakufType || 'Vakuf');
+  const safeImage = escapeHtml(marker.vakufImage);
+
+  // Prilagođen tekst dugmeta u zavisnosti da li je džamija ili parcela/livada
+  const photoToggleLabel = isMosque
+    ? 'Prikaži fotografiju džamije'
+    : 'Prikaži fotografiju vakufa / livade';
 
   const paragraphDetails = getParagraphDetails(marker);
-  const paragraphsHtml = paragraphDetails.map(({ icon, title, content }) =>
-    createParagraphHTML(icon, title, content)).join('');
-    
-    let infoWindowHtmlContent = `
-    <div class="gm-style-iw m-2">
-    <div class="row">
-      <div class="col-12 col-lg-6">
-        <h5 title='Naziv vakufa' class="word-wrap fw-normal text-center">
-          <span>
-            ${
-              marker.vakufType === 'Džamija'
-                ? '<span title="Simbolički grafički prikaz džamije" class="material-symbols-outlined">mosque</span>'
-                : '<span title="Simbolički grafički prikaz parcele" class="material-symbols-outlined">file_map</span>'
-            }
-          </span>
-          ${marker.vakufName}
-        </h5>
-        <hr>
-        ${paragraphsHtml}
-      </div>
-  
-      <div class="col-12 col-lg-6 text-center">
-        <h6 class="fw-normal">
-          <span class="material-symbols-outlined">imagesmode</span> Fotografija vakufa:
-        </h6>
-        <a
-          title='Fotografija vakufa'
-          id="viewImageControlHeight"
-          href="#viewImageControl"
-          class="fs-6 mt-2 mb-2 ${linkSuccess}"
-          data-bs-toggle="collapse"
-          role="button"
-          aria-expanded="false"
-          aria-controls="viewImageControl"
-          aria-label="Show image of the vakuf"
-        >
-          ${
-            marker.vakufType === 'Džamija'
-              ? 'Prikaži sliku džamije'
-              : 'Prikaži sliku parcele'
-          }
-        </a>
-        <a
-          title='Link za podršku'
-          class="link-success link-underline link-underline-opacity-0"
-          data-bs-toggle="collapse"
-          href="#imageSupportCollapse"
-          role="button"
-          aria-expanded="false"
-          aria-controls="imageSupportCollapse"
-          aria-label="Show support message"
-        >
-          |
-          <span class="material-symbols-outlined fs-3">contact_support</span>
-        </a>
-        <div
-          id="imageSupportCollapse"
-          class="collapse fs-6 fw-lighter word-wrap mt-2 mb-2"
-        >
-          Imate ljepšu fotografiju vakufa? 
-          <a class="fs-6 ${linkSuccess}" href="mailto:dev.ervinpepic@gmail.com"> Pošaljite nam.</a>
+  const paragraphsHtml = paragraphDetails
+    .map(({ icon, title, content, isHtml }) =>
+      createParagraphHTML(icon, title, content, isHtml),
+    )
+    .join('');
+
+  const mapsDirectionsUrl = buildDirectionsUrl(marker.position);
+  const mailtoUrl = buildMailtoUrl(marker.vakufName);
+
+  // Na desktopu 2 kolone (ako ima slike), na mobilnom striktno 1 kolona
+  const gridColumns =
+    !isMobile && safeImage ? 'minmax(0, 1.15fr) minmax(0, 1fr)' : 'minmax(0, 1fr)';
+
+  return `
+    <div style="
+      width: 100%;
+      max-width: ${isMobile ? 'calc(100vw - 56px)' : '580px'};
+      max-height: ${isMobile ? '62vh' : 'none'};
+      overflow-y: ${isMobile ? 'auto' : 'visible'};
+      box-sizing: border-box;
+      padding: 4px 2px 2px;
+      font-family: inherit;
+      color: #1f2937;
+    ">
+      <div style="
+        display: grid;
+        grid-template-columns: ${gridColumns};
+        gap: ${isMobile ? '10px' : '14px'};
+        align-items: start;
+      ">
+        <!-- Lijeva kolona: Naslov i detalji -->
+        <div style="min-width: 0;">
+          <div style="display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px;">
+            <div style="
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              width: 38px;
+              height: 38px;
+              border-radius: 10px;
+              background: rgba(54, 120, 71, 0.12);
+              color: #194248;
+              flex-shrink: 0;
+            ">
+              <span
+                class="material-symbols-outlined"
+                title="${isMosque ? 'Simbolički grafički prikaz džamije' : 'Simbolički grafički prikaz parcele'}"
+                style="font-size: 22px;"
+              >
+                ${isMosque ? 'mosque' : 'file_map'}
+              </span>
+            </div>
+
+            <div style="min-width: 0; flex: 1;">
+              <span style="
+                display: inline-block;
+                padding: 2px 8px;
+                margin-bottom: 4px;
+                border-radius: 999px;
+                background: #194248;
+                color: #b6a37c;
+                font-size: 11px;
+                font-weight: 600;
+              ">
+                ${safeType}
+              </span>
+              <h5
+                title="Naziv vakufa"
+                style="
+                  margin: 0;
+                  font-size: 15px;
+                  font-weight: 700;
+                  line-height: 1.3;
+                  color: #111827;
+                  word-break: break-word;
+                "
+              >
+                ${safeName}
+              </h5>
+            </div>
+          </div>
+
+          <hr style="margin: 8px 0 6px; border: 0; border-top: 1px solid #e5e7eb;" />
+
+          <div>
+            ${paragraphsHtml}
+          </div>
         </div>
-        <img
-          title='Fotografija vakufa'
-          src="${marker.vakufImage}"
-          alt="Fotografija vakufa"
-          id="viewImageControl"
-          class="collapse img-fluid img-thumbnail rounded mt-2 mb-2"
-          style="width: 100%; height: auto;"
+
+        <!-- Desna kolona (Desktop) / Donja sekcija (Mobilni): Fotografija -->
+        ${
+          safeImage
+            ? `
+          <div style="min-width: 0;">
+            <details ${isMobile ? '' : 'open'} onclick="event.stopPropagation();" style="
+              border: 1px solid #e5e7eb;
+              border-radius: 12px;
+              background: #f9fafb;
+              overflow: hidden;
+            ">
+              <summary style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                padding: 8px 10px;
+                font-size: 12.5px;
+                font-weight: 600;
+                color: #194248;
+                cursor: pointer;
+                list-style: none;
+                user-select: none;
+              ">
+                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                  <span class="material-symbols-outlined" style="font-size: 18px; color: #367847;">imagesmode</span>
+                  <span>${photoToggleLabel}</span>
+                </span>
+                <span class="material-symbols-outlined" style="font-size: 18px; color: #6b7280;">expand_more</span>
+              </summary>
+
+              <div style="padding: 8px 10px 10px; border-top: 1px solid #e5e7eb; background: #ffffff;">
+                <img
+                  src="${safeImage}"
+                  alt="Fotografija vakufa: ${safeName}"
+                  title="Fotografija vakufa"
+                  loading="lazy"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                  style="
+                    display: block;
+                    width: 100%;
+                    max-height: ${isMobile ? '170px' : '210px'};
+                    object-fit: cover;
+                    border-radius: 8px;
+                    border: 1px solid #e5e7eb;
+                  "
+                />
+                <p style="
+                  display: none;
+                  margin: 0;
+                  padding: 16px 8px;
+                  text-align: center;
+                  font-size: 12px;
+                  color: #6b7280;
+                  background: #f3f4f6;
+                  border-radius: 8px;
+                ">
+                  Fotografija trenutno nije dostupna.
+                </p>
+              </div>
+            </details>
+          </div>
+        `
+            : ''
+        }
+      </div>
+
+      <!-- Footer Akcije -->
+      <div style="
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid #e5e7eb;
+        font-size: 12px;
+      ">
+        ${
+          mapsDirectionsUrl
+            ? `
+          <a
+            href="${mapsDirectionsUrl}"
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick="event.stopPropagation();"
+            style="
+              display: inline-flex;
+              align-items: center;
+              gap: 4px;
+              padding: 6px 12px;
+              border-radius: 8px;
+              background: #194248;
+              color: #ffffff;
+              font-weight: 600;
+              text-decoration: none;
+              cursor: pointer;
+            "
+          >
+            <span class="material-symbols-outlined" style="font-size: 16px;">directions</span>
+            Navigacija
+          </a>
+        `
+            : '<span></span>'
+        }
+
+        <a
+          href="${mailtoUrl}"
+          onclick="event.stopPropagation();"
+          title="Pošaljite bolju fotografiju vakufa"
+          style="
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: #367847;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+          "
         >
+          <span class="material-symbols-outlined" style="font-size: 16px;">add_a_photo</span>
+          Pošalji sliku
+        </a>
       </div>
     </div>
-  </div>`;
-
-  return infoWindowHtmlContent;
+  `;
 }

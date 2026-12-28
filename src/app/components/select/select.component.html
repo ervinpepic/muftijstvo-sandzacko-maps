@@ -1,53 +1,77 @@
-<div class="navbar-nav">
+<div class="flex w-full flex-col gap-2.5 lg:w-auto lg:flex-row lg:items-center lg:gap-2.5">
+  <!-- 1. Tip vakufa -->
   <ng-select
+    #openVakufTypes
     id="vakufType"
-    class="custom m-1"
+    class="vakuf-select w-full lg:w-42.5"
     name="vakufType"
     title="Padajući meni za odabir tipa vakufa"
-    #openVakufTypes
     placeholder="Tip vakufa"
+    notFoundText="Nema rezultata"
+    clearAllText="Obriši"
     [(ngModel)]="selectedVakufType"
-    (ngModelChange)="filterMarkersNames(); handleVakufTypeChange()"
+    (ngModelChange)="filterMarkersNames(); handleVakufTypeChange($event)"
   >
-  @for(vakufType of vakufObjectTypes; track vakufType) {
-    <ng-option [value]="vakufType">
-      {{ vakufType }}
-    </ng-option>
-  }
-  </ng-select>
-
-  <ng-select
-    id="selectedCity"
-    class="custom m-1"
-    name="selectedCity"
-    title="Padajući meni za odabir grada"
-    #openCities
-    placeholder="Grad"
-    [(ngModel)]="selectedCity"
-    (ngModelChange)="filterMarkersNames(); handleCityChange()"
-  >
-    @for (cityName of vakufCities; track cityName) {
-      <ng-option [value]="cityName">
-        {{ cityName }}
+    @for (vakufType of vakufObjectTypes(); track vakufType) {
+      <ng-option [value]="vakufType">
+        <span [title]="vakufType">{{ vakufType }}</span>
       </ng-option>
     }
   </ng-select>
 
+  <!-- 2. Grad -->
   <ng-select
+    #openCities
+    id="selectedCity"
+    class="vakuf-select w-full lg:w-42.5"
+    name="selectedCity"
+    title="Padajući meni za odabir grada"
+    placeholder="Grad"
+    notFoundText="Nema rezultata"
+    clearAllText="Obriši"
+    [(ngModel)]="selectedCity"
+    (ngModelChange)="filterMarkersNames(); handleCityChange($event)"
+  >
+    @for (cityName of vakufCities(); track cityName) {
+      <ng-option [value]="cityName">
+        <span [title]="cityName">{{ cityName }}</span>
+      </ng-option>
+    }
+  </ng-select>
+
+  <!-- 3. Naziv vakufa -->
+  <ng-select
+    #openVakufNames
     id="filteredVakufNames"
-    class="custom m-1"
+    class="vakuf-select w-full lg:w-60"
     name="filteredVakufNames"
     title="Padajući meni za odabir naziva vakufa"
-    #openVakufNames
-    style="min-width: 250px"
     placeholder="Naziv vakufa"
+    notFoundText="Nema rezultata"
+    clearAllText="Obriši"
     [(ngModel)]="selectedVakufName"
     (ngModelChange)="filterMarkersNames(); handleMarkersNamesChange()"
   >
-  @for (name of filteredMarkersNames; track name) {
-    <ng-option [value]="name">
-      {{ name | ellipsis : 30 }}
-    </ng-option>
-  }
+    @for (name of filteredMarkersNames(); track name) {
+      <ng-option [value]="name">
+        <span [title]="name">{{ name | ellipsis: 30 }}</span>
+      </ng-option>
+    }
   </ng-select>
+
+  <!-- Reset All Filters Button -->
+  @if (hasActiveFilters) {
+    <button
+      type="button"
+      class="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-secondary bg-white/10 px-3.5 text-sm font-semibold text-secondary transition hover:bg-secondary hover:text-primary"
+      title="Poništi sve izabrane filtere"
+      aria-label="Poništi sve filtere"
+      (click)="resetAllFilters()"
+    >
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+        filter_alt_off
+      </span>
+      <span>Poništi</span>
+    </button>
+  }
 </div>

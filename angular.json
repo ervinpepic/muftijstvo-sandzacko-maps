@@ -10,7 +10,7 @@
       "sourceRoot": "src",
       "prefix": "app",
       "architect": {
-        "build": {
+                "build": {
           "builder": "@angular/build:application",
           "options": {
             "outputPath": "dist/muftijstvo-sandzacko-maps",
@@ -19,7 +19,6 @@
             "allowedCommonJsDependencies": [
               "fast-deep-equal",
               "unorm"
-
             ],
             "optimization": false,
             "polyfills": [
@@ -28,18 +27,16 @@
             "tsConfig": "tsconfig.app.json",
             "assets": [
               "src/favicon.ico",
-              "src/assets"
+              "src/assets",
+              "src/robots.txt",
+              "src/sitemap.xml",
+              "src/.htaccess"
             ],
             "styles": [
               "src/styles.css",
-              "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "node_modules/@fortawesome/fontawesome-free/css/all.css"
-              
             ],
-            "scripts": [
-              "node_modules/bootstrap/dist/js/bootstrap.bundle.min.js",
-              "node_modules/@fortawesome/fontawesome-free/js/all.js"
-            ]
+            "scripts": []
           },
           "configurations": {
             "production": {
@@ -47,15 +44,15 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "100mb",
-                  "maximumError": "200mb"
+                  "maximumWarning": "1.5mb",
+                  "maximumError": "3mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "5kb",
-                  "maximumError": "4kb"
+                  "maximumWarning": "6kb",
+                  "maximumError": "12kb"
                 }
-                              ],
+              ],
               "outputHashing": "all"
             },
             "development": {

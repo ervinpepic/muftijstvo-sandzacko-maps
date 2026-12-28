@@ -1,79 +1,103 @@
-import { ElementRef, Injectable } from '@angular/core';
-import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
+import { ElementRef, Injectable, inject, signal } from '@angular/core';
+import { importLibrary, setOptions } from '@googlemaps/js-api-loader';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { environment } from '../../environments/environment.development';
+import { environment } from '../../environments/environment';
 import { PolygonsBoundaries } from '../polygons/map-polygons';
 import { getInitialZoomLevel } from '../utils/dynamic-zoom';
 import { MarkerService } from './marker.service';
-/**
- * Service responsible for creating instance of Google Maps.
- * Initializing maps
- */
-const MAP_CONFIG = {
-  center: {
-    lat: 42.99603931107363,
-    lng: 19.863259815559704,
-  },
-  zoom: getInitialZoomLevel(),
-  mapId: environment.googleApi.GOOGLEMAPS_ID,
+
+const INITIAL_CENTER: google.maps.LatLngLiteral = {
+  lat: 42.99603931107363,
+  lng: 19.863259815559704,
 };
 
 @Injectable({
   providedIn: 'root',
 })
 export class MapService {
+  private readonly markerService = inject(MarkerService);
+
   private _map: google.maps.Map | undefined;
-  private _map$ = new BehaviorSubject<google.maps.Map | undefined>(undefined);
+  private readonly _map$ = new BehaviorSubject<google.maps.Map | undefined>(
+    undefined,
+  );
+
+  /** Reactive signal mirror of the active Google Map instance */
+  readonly mapSignal = signal<google.maps.Map | undefined>(undefined);
 
   private polygons?: PolygonsBoundaries;
+  private apiLoadPromise?: Promise<void>;
 
-  constructor(private markerService: MarkerService) {}
-
-  // Returns the current Google Map instance.
   get map(): google.maps.Map | undefined {
     return this._map;
   }
 
-  // Sets the Google Map instance and emits its value to observers.
   set map(value: google.maps.Map | undefined) {
     this._map = value;
+    this.mapSignal.set(value);
     this._map$.next(value);
   }
 
-  // Returns an observable that emits the current Google Map instance.
   get map$(): Observable<google.maps.Map | undefined> {
     return this._map$.asObservable();
   }
 
-  // Initialize googleMapsAPI
-  private async loadGoogleMapsAPI(): Promise<void> {
-    setOptions({key: environment.googleApi.GOOGLEAPIKEY});
-    await importLibrary('maps');
+  /**
+   * Loads the Google Maps & Advanced Marker libraries once.
+   */
+  private loadGoogleMapsAPI(): Promise<void> {
+    if (!this.apiLoadPromise) {
+      setOptions({
+        key: environment.googleApi.GOOGLEAPIKEY,
+        v: 'weekly',
+        language: 'bs',
+      });
+
+      this.apiLoadPromise = Promise.all([
+        importLibrary('maps'),
+        importLibrary('marker'),
+      ]).then(() => undefined);
+    }
+
+    return this.apiLoadPromise;
   }
 
   /**
-   * Initializes the map by loading the Google Maps API and creating the map instance.
-   * @param mapContainer - The reference to the HTML element that will contain the map.
+   * Initializes the Google Map instance, markers, and municipality boundaries.
    */
-  async initializeMap(mapContainer: ElementRef): Promise<void> {
+  async initializeMap(mapContainer: ElementRef<HTMLElement>): Promise<void> {
     try {
       await this.loadGoogleMapsAPI();
       this.createMap(mapContainer);
+
       if (this.map) {
         this.markerService.map = this.map;
-        return;
       }
     } catch (error) {
+      this.apiLoadPromise = undefined;
       console.error('Error while loading Google Maps API:', error);
     }
   }
 
-  /**
-   * Creates the Google Map instance and initializes map-related functionalities.
-   * @param mapContainer - The reference to the HTML element that will contain the map.
-   */
-  private createMap(mapContainer: ElementRef): void {
-    this.map = new google.maps.Map(mapContainer.nativeElement, MAP_CONFIG);
+  private createMap(mapContainer: ElementRef<HTMLElement>): void {
+    const mapOptions: google.maps.MapOptions = {
+      center: INITIAL_CENTER,
+      zoom: getInitialZoomLevel(),
+      mapId: environment.googleApi.GOOGLEMAPS_ID,
+      gestureHandling: 'greedy',
+      mapTypeControl: true,
+      mapTypeControlOptions: {
+        position: google.maps.ControlPosition.TOP_LEFT,
+      },
+      streetViewControl: false,
+      fullscreenControl: false,
+      zoomControl: true,
+      zoomControlOptions: {
+        position: google.maps.ControlPosition.RIGHT_BOTTOM,
+      },
+    };
+
+    this.map = new google.maps.Map(mapContainer.nativeElement, mapOptions);
 
     this.initializeMarkers();
     this.initializePolygons();
@@ -87,16 +111,28 @@ export class MapService {
 
   private initializePolygons(): void {
     if (this.map) {
+      this.polygons?.clearPolygons();
       this.polygons = new PolygonsBoundaries(this.map);
       this.polygons.drawPolygons();
     }
   }
 
+  getPolygons(): PolygonsBoundaries | undefined {
+    return this.polygons;
+  }
+
   addMarker(marker: google.maps.marker.AdvancedMarkerElement): void {
-    marker.map = this.map;
+    marker.map = this.map ?? null;
   }
 
   removeMarker(marker: google.maps.marker.AdvancedMarkerElement): void {
     marker.map = null;
   }
+
+  destroyMap(): void {
+    this.polygons?.clearPolygons();
+    this.polygons = undefined;
+    this.map = undefined;
+  }
 }
+

@@ -1,78 +1,99 @@
-<div class="m-1">
-  <div class="input-group mt-2 mt-lg-0">
-
-    @if(searchQuery === '' || searchQuery.startsWith(' ')) {
-    <span 
-      id="searchIcon" 
-      class="input-group-text"
-      title="Započnite pretragu vakfua klikom u polje." 
-    >
-      <i class="fas fa-search-location fa-lg search-icon"></i>
-    </span>
+<div class="relative w-full">
+  <div
+    class="flex h-11 w-full items-center rounded-xl border-[1.5px] border-white/25 bg-white pl-3 pr-1.5 shadow-sm transition focus-within:border-secondary focus-within:ring-3 focus-within:ring-secondary/30"
+  >
+    <!-- Leading Icon or Live Match Count -->
+    @if (!hasActiveQuery) {
+      <span
+        id="searchIcon"
+        class="mr-2.5 inline-flex shrink-0 items-center justify-center"
+        title="Započnite pretragu vakufa klikom u polje."
+      >
+        <i class="fas fa-search-location text-base text-logo" aria-hidden="true"></i>
+      </span>
     } @else {
-    <span 
-      id="searchCountNumber" 
-      class="input-group-text"
-      title="Prikazuje broj pronađenih vakufa" 
-    >
-      {{ selectedNumberOfMarkers ?? 0 }}
-    </span>
+      <span
+        id="searchCountNumber"
+        class="mr-2 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-white"
+        title="Prikazuje broj pronađenih vakufa"
+      >
+        {{ selectedNumberOfMarkers() ?? 0 }}
+      </span>
     }
-    <input 
+
+    <!-- Search Input -->
+    <input
       id="searchQuery"
-      class="form-control" 
+      class="min-w-0 flex-1 border-none bg-transparent text-sm font-medium text-slate-800 placeholder:font-normal placeholder:text-slate-500 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
       type="search"
       name="searchQuery"
-      title="Polje za pretragu vakufa po nazivu ili broju parcele" 
-      aria-label="Search"
+      title="Polje za pretragu vakufa po nazivu ili broju parcele"
+      aria-label="Pretraga vakufa"
+      aria-autocomplete="list"
       aria-haspopup="listbox"
+      [attr.aria-expanded]="isSuggestionsVisible()"
       aria-controls="suggestion-list"
-      aria-describedby="searchIcon searchCountNumber" 
       placeholder="Naziv vakufa | broj parcele"
-      autocomplete="searchQuery" 
+      autocomplete="off"
       [(ngModel)]="searchQuery"
+      (focus)="onInputFocus()"
       (ngModelChange)="searchQueryChanges.next($event)"
-      (keydown)="handleSearchNavigationKeys($event, selectedSuggestionIndex)" 
+      (keydown)="handleSearchNavigationKeys($event)"
     />
-  </div>
 
-  @if (isSuggestionsVisible) {
-    <div 
-      id="suggestion-list"
-      class="input-group mt-1" 
-      role="listbox" 
-      aria-live="assertive" 
-      aria-atomic="true" 
-    >
-
-    @if (searchSuggestionsList.length === 0) {
-    <div class="list-group search-suggestions">
-      <span class="list-group-item text-muted">
-        Nema vakufa za unijeti kriterijum
-      </span>
-    </div>
-    } @else {
-    <cdk-virtual-scroll-viewport 
-      class="list-group search-suggestions" 
-      itemSize="41"
-    >
-      <div 
-        class="list-group-item hover-effect"
-        role="option"
-        title="Lista sa pronađenim predlozima vakufa" 
-        *cdkVirtualFor="let suggestion of searchSuggestionsList; let i = index"
-        [ngClass]="{ selected: i === selectedSuggestionIndex }"
-        [attr.tabindex]="i === selectedSuggestionIndex ? '0' : '-1'" 
-        (click)="selectSearchSuggestion(suggestion)"
-        (keydown)="handleSearchNavigationKeys($event, i)"
+    <!-- Clear Button -->
+    @if (hasActiveQuery) {
+      <button
+        type="button"
+        class="ml-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+        aria-label="Obriši pretragu"
+        title="Obriši unos"
+        (click)="clearSearch()"
       >
-        <span 
-          [innerHTML]="suggestion | highlightSearchTerm : searchQuery || 'Učitavanje'"
-        >
-        </span>
-      </div>
-    </cdk-virtual-scroll-viewport>
-  }
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+      </button>
+    }
   </div>
+
+  <!-- Autocomplete Suggestions Dropdown -->
+  @if (isSuggestionsVisible()) {
+    <div
+      id="suggestion-list"
+      class="absolute left-0 right-0 top-[calc(100%+6px)] z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+      role="listbox"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      @if (searchSuggestionsList().length === 0) {
+        <div class="flex items-center gap-2 px-3.5 py-3 text-sm text-slate-500">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">search_off</span>
+          <span>Nema vakufa za unijeti kriterijum</span>
+        </div>
+      } @else {
+        <cdk-virtual-scroll-viewport
+          class="w-full max-h-[45dvh] sm:max-h-55"
+          [itemSize]="42"
+          [style.height.px]="dropdownHeightPx()"
+        >
+          <div
+            *cdkVirtualFor="let suggestion of searchSuggestionsList(); let i = index"
+            class="flex h-10.5 cursor-pointer items-center border-b border-slate-100 bg-white px-3.5 text-sm text-slate-800 transition-colors last:border-b-0 hover:bg-logo/10"
+            [class.!bg-logo/15]="i === selectedSuggestionIndex()"
+            [class.shadow-[inset_3px_0_0_#27a27a]]="i === selectedSuggestionIndex()"
+            role="option"
+            title="Izaberi vakuf"
+            [attr.aria-selected]="i === selectedSuggestionIndex()"
+            [attr.tabindex]="i === selectedSuggestionIndex() ? '0' : '-1'"
+            (click)="selectSearchSuggestion(suggestion)"
+            (keydown)="handleSearchNavigationKeys($event, i)"
+          >
+            <span
+              class="truncate text-inherit"
+              [innerHTML]="suggestion | highlightSearchTerm: searchQuery || 'Učitavanje'"
+            ></span>
+          </div>
+        </cdk-virtual-scroll-viewport>
+      }
+    </div>
   }
 </div>

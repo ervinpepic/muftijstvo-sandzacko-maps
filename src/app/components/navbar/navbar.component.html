@@ -1,34 +1,63 @@
-<nav class="navbar navbar-expand-lg navbar-color-override">
-  <div class="container-fluid">
-    <a class="navbar-brand">
-      <img
-        title="Logo Mešihata islamske zajednice"
-        src="../assets/icons/logo.svg"
-        alt="Logo muftijstva sandzackog"
-        width="40"
-        height="40"
-      />
-    </a>
-    <button
-      title="Pritisni za prikazivanje ili sakrivanje dodatnih polja"
-      class="navbar-toggler"
-      type="button"
-      data-bs-toggle="collapse"
-      data-bs-target="#navItemsContent"
-      aria-controls="navItemsContent"
-      aria-expanded="false"
-      aria-label="Toggle menu"
+<header class="relative z-30 rounded-t-2xl border-b border-white/10 bg-primary px-3 py-2.5 shadow-md sm:px-5">
+  <div class="flex flex-wrap items-center justify-between gap-2.5 lg:flex-nowrap lg:gap-4">
+    <!-- Brand Logo & Title -->
+    <a
+      class="inline-flex items-center gap-2.5 text-white no-underline transition hover:opacity-90"
+      href="/"
+      aria-label="Muftijstvo Sandžačko – Početna"
     >
-      <span class="navbar-toggler-icon"></span>
+      <img
+        src="assets/icons/logo.svg"
+        alt="Logo Muftijstva sandžačkog"
+        title="Logo Mešihata Islamske zajednice"
+        width="38"
+        height="38"
+        class="h-9 w-9 shrink-0 object-contain sm:h-10 sm:w-10"
+      />
+      <div class="flex flex-col leading-tight">
+        <span class="text-sm font-bold tracking-wide text-white sm:text-base">
+          Mapa Vakufa
+        </span>
+        <span class="text-[11px] font-medium text-secondary sm:text-xs">
+          Muftijstvo sandžačko
+        </span>
+      </div>
+    </a>
+
+    <!-- Mobile Filter Drawer Toggle -->
+    <button
+      type="button"
+      class="inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition lg:hidden"
+      [class]="
+        isMenuOpen()
+          ? 'border-logo-second bg-logo-second/20 text-white'
+          : 'border-secondary/80 bg-white/5 text-secondary hover:bg-white/10'
+      "
+      [attr.aria-expanded]="isMenuOpen()"
+      aria-controls="navItemsContent"
+      aria-label="Prikaži ili sakrij pretragu i filtere"
+      (click)="toggleMenu()"
+    >
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">
+        {{ isMenuOpen() ? 'close' : 'tune' }}
+      </span>
+      <span>{{ isMenuOpen() ? 'Zatvori' : 'Pretraga i filteri' }}</span>
     </button>
 
-    <div class="collapse navbar-collapse" id="navItemsContent">
-      <div class="col-lg-4 col-xl-5 col">
-        <app-search></app-search>
-      </div>
-      <div class="d-flex-md ms-md-auto">
-        <app-select></app-select>
+    <!-- Search & Select Controls (Collapsible on Mobile, Inline on Desktop) -->
+    <div
+      id="navItemsContent"
+      class="w-full lg:flex lg:w-auto lg:flex-1 lg:items-center lg:justify-between lg:gap-3 lg:pl-4"
+      [class.hidden]="!isMenuOpen()"
+    >
+      <div class="flex flex-col gap-2.5 border-t border-white/10 pt-2.5 lg:w-full lg:flex-row lg:items-center lg:justify-between lg:border-t-0 lg:pt-0">
+        <div class="w-full lg:max-w-105 lg:flex-1">
+          <app-search />
+        </div>
+        <div class="w-full lg:w-auto">
+          <app-select />
+        </div>
       </div>
     </div>
   </div>
-</nav>
+</header>

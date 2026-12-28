@@ -1,0 +1,16 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 1. Force HTTPS and remove www (preserving the exact file/page path)
+  RewriteCond %{HTTPS} off [OR]
+  RewriteCond %{HTTP_HOST} ^www\.vakufmape\.org$ [NC]
+  RewriteRule ^(.*)$ https://vakufmape.org [L,R=301]
+
+  # 2. Serve existing files and folders directly (images, fonts, JS, CSS, sitemap.xml)
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # 3. Fallback all other routes to Angular index.html
+  RewriteRule ^ index.html [L]
+</IfModule>

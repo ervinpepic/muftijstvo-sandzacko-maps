@@ -1,99 +1,85 @@
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 
-const LIST_ITEM_HEIGHT = 41; // Height of each suggestion item in the list
+const LIST_ITEM_HEIGHT = 42;
 
 /**
- * Handles keyboard navigation (ArrowUp, ArrowDown, Enter) within a suggestions list.
- * Updates the search query to reflect the currently highlighted suggestion and ensures
- * that the suggestion is visible within the virtual scroll viewport.
- *
- * @param keyboardEventKey The key associated with the keyboard event.
- * @param currentIndex The current index of the selected suggestion.
- * @param suggestionsList An array of suggestion strings.
- * @param setSearchQuery Function to update the search query based on the selected suggestion.
- * @param onEnter Function to execute when the Enter key is pressed.
- * @param viewport The virtual scroll viewport instance for managing scroll position.
- * @returns The new index after keyboard navigation adjustments.
+ * Handles keyboard navigation (ArrowUp, ArrowDown, Home, End, Enter) within a virtual-scrolled suggestions list.
+ * Returns the updated active index while keeping the highlighted item visible in the viewport.
  */
 export function handleSearchNavigationKeys(
   keyboardEventKey: string,
   currentIndex: number,
   suggestionsList: string[],
-  onEnter: (currentIndex: number) => void,
-  viewport: CdkVirtualScrollViewport
+  onEnter: (selectedIndex: number) => void,
+  viewport: CdkVirtualScrollViewport,
 ): number {
-  if (!suggestionsList.length) return -1; // Return early if list is empty
+  const totalItems = suggestionsList.length;
+  if (totalItems === 0) {
+    return -1;
+  }
 
   let newIndex = currentIndex;
-  const currentListLength = suggestionsList.length;
 
   switch (keyboardEventKey) {
     case 'ArrowDown':
-      newIndex = (currentIndex + 1) % currentListLength;
-      scrollToIndex(viewport, newIndex + 0.03, 'down');
-      break;
-    case 'ArrowUp':
-      if (currentIndex <= 0) {
-        newIndex =
-          currentIndex === -1 ? currentListLength - 1 : currentListLength - 1;
-      } else {
-        newIndex = currentIndex - 1;
-      }
-      scrollToIndex(viewport, newIndex - 0.09, 'up');
-      break;
-    case 'Enter':
-      if (newIndex >= 0 && newIndex < currentListLength) {
-        onEnter(newIndex);
-      }
-      return -1; // No change in index after Enter
-    default:
-      return -1; // No change in index for other keys
-  }
+      newIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % totalItems;
+      scrollSuggestionIntoView(viewport, newIndex, 'down');
+      return newIndex;
 
-  return newIndex;
+    case 'ArrowUp':
+      newIndex = currentIndex <= 0 ? totalItems - 1 : currentIndex - 1;
+      scrollSuggestionIntoView(viewport, newIndex, 'up');
+      return newIndex;
+
+    case 'Home':
+      scrollSuggestionIntoView(viewport, 0, 'up');
+      return 0;
+
+    case 'End':
+      scrollSuggestionIntoView(viewport, totalItems - 1, 'down');
+      return totalItems - 1;
+
+    case 'Enter':
+      if (currentIndex >= 0 && currentIndex < totalItems) {
+        onEnter(currentIndex);
+      }
+      return -1;
+
+    default:
+      return currentIndex;
+  }
 }
 
-/**
- * Scrolls the viewport to ensure the item at the specified index is visible.
- * Adjusts the scroll position to center the selected item in the viewport if possible.
- *
- * @param viewport The virtual scroll viewport instance.
- * @param index The index of the item to scroll into view.
- * @param direction the way of the scrolling
- */
-function scrollToIndex(
+function scrollSuggestionIntoView(
   viewport: CdkVirtualScrollViewport,
   index: number,
-  direction: 'up' | 'down'
+  direction: 'up' | 'down',
 ): void {
-  if (!viewport || index < 0) return;
-
-  const itemHeight = LIST_ITEM_HEIGHT;
-  const viewportSize = viewport.getViewportSize();
-  const totalItemsHeight = viewport.getDataLength() * itemHeight;
-  const viewportScrollPosition = viewport.measureScrollOffset();
-
-  // When navigating down and we wrap to the first item or navigating up to the last item
-  if (
-    (direction === 'down' && index === 0) ||
-    (direction === 'up' && index === viewport.getDataLength() - 1)
-  ) {
-    const targetScrollPosition =
-      direction === 'down' ? 0 : totalItemsHeight - viewportSize;
-    viewport.scrollToOffset(targetScrollPosition, 'smooth');
+  if (!viewport || index < 0) {
     return;
   }
 
-  const itemTopPosition = index * itemHeight;
-  const itemBottomPosition = itemTopPosition + itemHeight;
+  const lastIndex = viewport.getDataLength() - 1;
+  const viewportSize = viewport.getViewportSize();
+  const totalHeight = viewport.getDataLength() * LIST_ITEM_HEIGHT;
+  const currentOffset = viewport.measureScrollOffset();
 
-  // Adjust viewport only if the item is out of view
-  if (itemBottomPosition > viewportScrollPosition + viewportSize) {
-    viewport.scrollToOffset(
-      itemTopPosition - viewportSize + itemHeight,
-      'smooth'
-    );
-  } else if (itemTopPosition < viewportScrollPosition) {
-    viewport.scrollToOffset(itemTopPosition, 'smooth');
+  // Snap cleanly to top or bottom when wrapping around
+  if (direction === 'down' && index === 0) {
+    viewport.scrollToOffset(0, 'smooth');
+    return;
+  }
+  if (direction === 'up' && index === lastIndex) {
+    viewport.scrollToOffset(Math.max(0, totalHeight - viewportSize), 'smooth');
+    return;
+  }
+
+  const itemTop = index * LIST_ITEM_HEIGHT;
+  const itemBottom = itemTop + LIST_ITEM_HEIGHT;
+
+  if (itemBottom > currentOffset + viewportSize) {
+    viewport.scrollToOffset(itemBottom - viewportSize, 'smooth');
+  } else if (itemTop < currentOffset) {
+    viewport.scrollToOffset(itemTop, 'smooth');
   }
 }

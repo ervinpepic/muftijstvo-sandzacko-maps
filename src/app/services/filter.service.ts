@@ -1,121 +1,118 @@
-import { Injectable } from '@angular/core';
-import { debounceTime, take, tap } from 'rxjs/operators';
+import { Injectable, inject } from '@angular/core';
 import { Marker } from '../interface/Marker';
+import { getInitialZoomLevel } from '../utils/dynamic-zoom';
 import { normalizeString } from '../utils/input-validators';
 import { MapService } from './map.service';
 import { MarkerService } from './marker.service';
-import { getInitialZoomLevel } from '../utils/dynamic-zoom';
-// Map center when app initialy load
-const CENTER = {
+
+const INITIAL_CENTER: google.maps.LatLngLiteral = {
   lat: 42.99603931107363,
   lng: 19.863259815559704,
 };
-/**
- * Service responsible for filtering either cached or fetched markers on Google Maps
- * Returns the visible or invisible state of the markers based on certain criteria
- */
+
+const MAX_SINGLE_MARKER_ZOOM = 16;
+
 @Injectable({
   providedIn: 'root',
 })
 export class FilterService {
-  constructor(
-    private mapService: MapService,
-    private markerService: MarkerService
-  ) {}
+  private readonly mapService = inject(MapService);
+  private readonly markerService = inject(MarkerService);
 
-  protected map?: google.maps.Map; // Foogle map instance
-
-  private _searchQuery: string = ''; // Search query string
-  private _selectedCity: string | null = null; // Selected city filter
-  private _selectedVakufType: string | null = null; // Selected vakuf type filter
-  private _selectedVakufName: string | null = null; // Selected vakuf name filter
+  private _searchQuery = '';
+  private _selectedCity: string | null = null;
+  private _selectedVakufType: string | null = null;
+  private _selectedVakufName: string | null = null;
   private _filteredMarkers: google.maps.marker.AdvancedMarkerElement[] = [];
 
-  // Getter methods to expose values In FilterService
+  private boundsTimeoutId?: ReturnType<typeof setTimeout>;
+  private resetTimeoutId?: ReturnType<typeof setTimeout>;
+
   get filteredMarkers(): google.maps.marker.AdvancedMarkerElement[] {
     return this._filteredMarkers;
+  }
+  set filteredMarkers(markers: google.maps.marker.AdvancedMarkerElement[]) {
+    this._filteredMarkers = markers;
   }
 
   get searchQuery(): string {
     return this._searchQuery;
   }
+  set searchQuery(value: string) {
+    this._searchQuery = value;
+  }
 
   get selectedCity(): string | null {
     return this._selectedCity;
+  }
+  set selectedCity(value: string | null) {
+    this._selectedCity = value;
   }
 
   get selectedVakufType(): string | null {
     return this._selectedVakufType;
   }
-
-  get selectedVakufName(): string | null {
-    return this._selectedVakufName;
-  }
-
-  // Setter methods to update values
-  set filteredMarkers(markers: google.maps.marker.AdvancedMarkerElement[]) {
-    this._filteredMarkers = markers;
-  }
-  set searchQuery(value: string) {
-    this._searchQuery = value;
-  }
-
-  set selectedCity(value: string | null) {
-    this._selectedCity = value;
-  }
-
   set selectedVakufType(value: string | null) {
     this._selectedVakufType = value;
   }
 
+  get selectedVakufName(): string | null {
+    return this._selectedVakufName;
+  }
   set selectedVakufName(value: string | null) {
     this._selectedVakufName = value;
   }
 
   /**
-   * Filters an array of markers based on the specified criteria and updates their visibility.
-   * @param markers - An array of markers to filter.
-   * @returns An array of CustomMarker objects representing the visible markers.
+   * Filters markers against active search query and dropdown selections,
+   * updates map visibility, and smoothly frames matching markers.
    */
   filterMarkers(
-    markers: google.maps.marker.AdvancedMarkerElement[]
+    markers: google.maps.marker.AdvancedMarkerElement[],
   ): google.maps.marker.AdvancedMarkerElement[] {
     const normalizedSearchTerm = this.normalizeSearchTerm(this.searchQuery);
+    const normalizedSelectedName = this.normalizeSearchTerm(
+      this.selectedVakufName,
+    );
     const bounds = new google.maps.LatLngBounds();
+    const activeMap = this.mapService.map ?? null;
 
     const visibleMarkers = markers.filter((marker) => {
       const customData = this.markerService.markerDataMap.get(marker);
-      const isVisible = customData && this.isVisibleMarker(customData, normalizedSearchTerm);
+      const isVisible = Boolean(
+        customData &&
+          this.isVisibleMarker(
+            customData,
+            normalizedSearchTerm,
+            normalizedSelectedName,
+          ),
+      );
 
-      marker.map = isVisible ? this.map : null;
+      marker.map = isVisible ? activeMap : null;
 
-      if (isVisible) {
-        bounds.extend(
-          marker.position as google.maps.LatLng | google.maps.LatLngLiteral
-        );
+      if (isVisible && marker.position) {
+        bounds.extend(marker.position);
       }
       return isVisible;
     });
 
     if (visibleMarkers.length > 0) {
-      this.fitBoundsAfterDelay(bounds);
+      this.fitBoundsAfterDelay(bounds, visibleMarkers.length === 1);
     }
 
     this.filteredMarkers = visibleMarkers;
     return visibleMarkers;
   }
 
-  /**
-   * Checks if a marker is visible based on the filter criteria.
-   * @param data - The marker to check visibility for.
-   * @param searchTerm - The normalized search term.
-   * @returns A boolean indicating if the marker is visible.
-   */
-  private isVisibleMarker(data: Marker, searchTerm: string): boolean {
+  private isVisibleMarker(
+    data: Marker,
+    searchTerm: string,
+    selectedNameTerm: string,
+  ): boolean {
     return (
       this.matchesCity(data) &&
       this.matchesVakufType(data) &&
-      this.matchesVakufName(data) &&
+      this.matchesVakufName(data, selectedNameTerm) &&
       this.matchesSearchTerm(data, searchTerm)
     );
   }
@@ -128,72 +125,85 @@ export class FilterService {
     return !this.selectedVakufType || data.vakufType === this.selectedVakufType;
   }
 
-  private matchesVakufName(data: Marker): boolean {
-    const normalizedVakufName = this.normalizeSearchTerm(data.vakufName);
-    return (
-      !this.selectedVakufName ||
-      normalizedVakufName === this.normalizeSearchTerm(this.selectedVakufName)
-    );
+  private matchesVakufName(data: Marker, selectedNameTerm: string): boolean {
+    if (!selectedNameTerm) {
+      return true;
+    }
+    return this.normalizeSearchTerm(data.vakufName) === selectedNameTerm;
   }
 
   private matchesSearchTerm(data: Marker, searchTerm: string): boolean {
+    if (!searchTerm) {
+      return true;
+    }
     const normalizedVakufName = this.normalizeSearchTerm(data.vakufName);
+    const parcelNumber = (data.cadastralParcelNumber ?? '').toLowerCase();
+
     return (
-      !searchTerm ||
       normalizedVakufName.includes(searchTerm) ||
-      data.cadastralParcelNumber.toLowerCase().includes(searchTerm)
+      parcelNumber.includes(searchTerm)
     );
   }
 
-  /**
-   * Normalizes the search term.
-   * @param term - The search term to normalize.
-   * @returns The normalized search term.
-   */
-  private normalizeSearchTerm(term: string | null): string {
-    return term ? normalizeString(term.toLowerCase()) : '';
+  private normalizeSearchTerm(term: string | null | undefined): string {
+    return term ? normalizeString(term.toLowerCase().trim()) : '';
   }
 
-  /**
-   * Fits map bounds to visible markers after a delay.
-   * @param bounds - The bounds to fit.
-   */
-  private fitBoundsAfterDelay(bounds: google.maps.LatLngBounds): void {
-    this.mapService.map$
-      .pipe(
-        debounceTime(300),
-        take(1),
-        tap(() => this.mapService.map?.fitBounds(bounds))
-      )
-      .subscribe({
-        error: (err) => console.error('Error adjusting map bounds:', err),
-      });
+  private fitBoundsAfterDelay(
+    bounds: google.maps.LatLngBounds,
+    isSingleMarker: boolean,
+  ): void {
+    clearTimeout(this.boundsTimeoutId);
+
+    this.boundsTimeoutId = setTimeout(() => {
+      const map = this.mapService.map;
+      if (!map) {
+        return;
+      }
+
+      map.fitBounds(bounds);
+
+      // Prevent Google Maps from zooming to level 21 when only 1 marker matches
+      if (isSingleMarker) {
+        google.maps.event.addListenerOnce(map, 'idle', () => {
+          const currentZoom = map.getZoom();
+          if (currentZoom !== undefined && currentZoom > MAX_SINGLE_MARKER_ZOOM) {
+            map.setZoom(MAX_SINGLE_MARKER_ZOOM);
+          }
+        });
+      }
+    }, 250);
   }
 
-  public hasActiveFilters(): boolean {
-    const active =
-      !!this.searchQuery ||
-      !!this.selectedVakufType ||
-      !!this.selectedCity ||
-      !!this.selectedVakufName;
-    return active;
+  hasActiveFilters(): boolean {
+    return Boolean(
+      this.searchQuery.trim() ||
+        this.selectedVakufType ||
+        this.selectedCity ||
+        this.selectedVakufName,
+    );
   }
 
-  public resetMapToInitialState(): void {
-    if (!this.hasActiveFilters()) {
-      this.markerService.markers.forEach((marker) => {
-        marker.map = this.mapService.map; // Re-attach all markers to the map
-      });
+  resetMapToInitialState(): void {
+    if (this.hasActiveFilters()) {
+      return;
+    }
 
-      setTimeout(() => {
-        const initialZoomLevel = getInitialZoomLevel(); // Ensure this function returns a valid zoom level
-        this.mapService.map!.setZoom(initialZoomLevel); // Apply initial zoom
-        this.mapService.map!.setCenter(CENTER); // Apply initial center (make sure CENTER is defined)
-      }, 300);
+    clearTimeout(this.boundsTimeoutId);
+    clearTimeout(this.resetTimeoutId);
 
-      this.filteredMarkers = this.markerService.markers; // Update the filtered markers
-    } else {
-      console.warn('Cannot reset map: Active filters are present.');
+    const map = this.mapService.map ?? null;
+    this.markerService.markers.forEach((marker) => {
+      marker.map = map;
+    });
+
+    this.filteredMarkers = this.markerService.markers;
+
+    if (map) {
+      this.resetTimeoutId = setTimeout(() => {
+        map.setZoom(getInitialZoomLevel());
+        map.setCenter(INITIAL_CENTER);
+      }, 250);
     }
   }
 }

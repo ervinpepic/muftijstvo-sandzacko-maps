@@ -1,80 +1,73 @@
-import { CommonModule } from '@angular/common';
 import {
-  AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
+  HostListener,
+  OnDestroy,
   OnInit,
-  ViewChild,
+  inject,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { NavbarComponent } from './components/navbar/navbar.component';
+import { FilterService } from './services/filter.service';
 import { MapService } from './services/map.service';
 import { MarkerService } from './services/marker.service';
 
-declare var bootstrap: any; // Declare Bootstrap as any to avoid TypeScript errors
-
-/**
- * The main component for the application, responsible for initializing the map and managing markers. This component 
- * handles the lifecycle of the map and its associated services, including the initialization of map services, 
- * counting the number of vakufs (markers), and managing UI components like popovers that provide additional 
- * information to the user.
- *
- * The component uses Angular's lifecycle hooks to initialize the map, set up markers, and clean up resources. It 
- * leverages services for map and marker operations, demonstrating how to integrate asynchronous data fetching 
- * within Angular's component lifecycle.
- *
- * Properties:
- * - title: The title of the application, used here for display purposes or as a document title.
- * - vakufCounter: A counter for the total number of vakufs (markers) displayed on the map.
- *
- * Methods:
- * - ngOnInit: Asynchronously initializes the map with markers upon component initialization.
- * - ngOnDestroy: Cleans up resources, specifically disposing of the bootstrap popover instance, to prevent memory 
- *                leaks.
- * - ngAfterViewInit: Initializes a bootstrap popover for a UI element after the view has fully initialized. This 
- *                    popover displays the current count of vakufs.
- * - getMarkersNumber: Fetches the number of markers from the `MarkerService` and updates `vakufCounter` with the 
- *                     total count.
- *
- * @remarks
- * This component requires the presence of the `MapService` and `MarkerService` to function correctly, as these 
- * services are essential for map initialization and marker management. The component also demonstrates handling 
- * of dynamic UI elements like popovers in an Angular context.
- */
 @Component({
   selector: 'app-root',
   standalone: true,
+  imports: [NavbarComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
-  imports: [CommonModule, NavbarComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AppComponent implements OnInit, AfterViewInit {
-  constructor(
-    private mapService: MapService,
-    private markerService: MarkerService
-  ) {}
+export class AppComponent implements OnInit, OnDestroy {
+  private readonly mapService = inject(MapService);
+  protected readonly markerService = inject(MarkerService);
+  private readonly filterService = inject(FilterService);
 
-  @ViewChild('mapContainer', { static: true }) mapContainer?: ElementRef;
-  @ViewChild('popoverButton') popoverButton!: ElementRef;
+  readonly mapContainer =
+    viewChild.required<ElementRef<HTMLElement>>('mapContainer');
+  readonly infoWrapper = viewChild<ElementRef<HTMLElement>>('infoWrapper');
+
+  protected readonly isInfoOpen = signal(false);
 
   async ngOnInit(): Promise<void> {
-    await this.mapService.initializeMap(this.mapContainer!);
+    await this.mapService.initializeMap(this.mapContainer());
   }
 
   ngOnDestroy(): void {
-    const popoverInstance = bootstrap.Popover.getInstance(
-      this.popoverButton.nativeElement
-    );
-    if (popoverInstance) {
-      popoverInstance.dispose();
+    this.mapService.destroyMap();
+  }
+
+  protected toggleInfoPopover(): void {
+    this.isInfoOpen.update((open) => !open);
+  }
+
+  protected resetMapView(): void {
+    this.filterService.searchQuery = '';
+    this.filterService.selectedCity = null;
+    this.filterService.selectedVakufType = null;
+    this.filterService.selectedVakufName = null;
+    this.filterService.resetMapToInitialState();
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected onDocumentClick(event: MouseEvent): void {
+    if (!this.isInfoOpen()) {
+      return;
+    }
+    const wrapperEl = this.infoWrapper()?.nativeElement;
+    if (wrapperEl && !wrapperEl.contains(event.target as Node)) {
+      this.isInfoOpen.set(false);
     }
   }
 
-  ngAfterViewInit(): void {
-    new bootstrap.Popover(this.popoverButton.nativeElement, {
-      container: 'body',
-      content: () => `Trenutno upisano ${this.markerService.markersNumber} vakufa.`,
-      trigger: 'click',
-      placement: 'bottom',
-    });
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.isInfoOpen()) {
+      this.isInfoOpen.set(false);
+    }
   }
 }

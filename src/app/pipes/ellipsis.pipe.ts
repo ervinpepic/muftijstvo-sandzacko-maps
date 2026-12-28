@@ -2,42 +2,39 @@ import { Pipe, PipeTransform } from '@angular/core';
 
 @Pipe({
   name: 'ellipsis',
-  standalone: true
+  standalone: true,
 })
 export class EllipsisPipe implements PipeTransform {
-
   /**
-   * Truncates the input string and appends an ellipsis or a custom suffix if its length exceeds the specified maximum length.
-   * Optionally, avoids truncating in the middle of words.
-   * 
-   * @param {string} value - The input string to be potentially truncated.
-   * @param {number} maxLength - The maximum allowed length of the string before truncation.
-   * @param {string} [suffix='...'] - The suffix to append to the truncated string.
-   * @param {boolean} [preserveWords=false] - Whether to avoid cutting off words mid-word.
-   * @returns {string} The original string if its length is within the limit, or a truncated string with the suffix otherwise.
+   * Truncates a string and appends a suffix when it exceeds `maxLength`.
+   * Optionally avoids cutting mid-word and trims trailing spaces/punctuation.
    */
   transform(
-    value: string,
+    value: string | null | undefined,
     maxLength: number,
     suffix: string = '...',
-    preserveWords: boolean = false
+    preserveWords: boolean = false,
   ): string {
     if (!value || typeof value !== 'string' || maxLength <= 0) {
       return '';
     }
 
-    if (value.length <= maxLength) {
-      return value;
+    const normalized = value.trim();
+    if (normalized.length <= maxLength) {
+      return normalized;
     }
 
+    const sliceLimit =
+      maxLength > suffix.length ? maxLength - suffix.length : maxLength;
+    let truncated = normalized.slice(0, sliceLimit);
+
     if (preserveWords) {
-      const truncated = value.substring(0, maxLength);
       const lastSpaceIndex = truncated.lastIndexOf(' ');
       if (lastSpaceIndex > 0) {
-        return truncated.substring(0, lastSpaceIndex) + suffix;
+        truncated = truncated.slice(0, lastSpaceIndex);
       }
     }
 
-    return value.substring(0, maxLength) + suffix;
+    return truncated.replace(/[\s,.-]+$/, '') + suffix;
   }
 }

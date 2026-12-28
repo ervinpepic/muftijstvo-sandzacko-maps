@@ -1,77 +1,100 @@
 const DEFAULT_CACHE_VALIDITY = 1000 * 60 * 60 * 24 * 30; // 30 days
 
+interface CachedPayload<T> {
+  timestamp: number;
+  data: T;
+  validityPeriod?: number;
+}
+
+function isStorageAvailable(): boolean {
+  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+}
+
 export const StorageUtil = {
   /**
-   * Saves data to localStorage with a timestamp.
-   * @param {string} key The key under which to store the data.
-   * @param {T} data The data to be stored. Can be any serializable type.
-   * @param {number} [validityPeriod] Optional validity period in milliseconds.
+   * Saves serializable data to localStorage with a timestamp and optional TTL.
    */
   saveToLocalStorage<T>(key: string, data: T, validityPeriod?: number): void {
-    const payload = {
-      timestamp: Date.now(),
-      data,
-      validityPeriod,
-    };
-    localStorage.setItem(key, JSON.stringify(payload));
-  },
-
-  /**
-   * Retrieves and parses data from localStorage, validating its cache status.
-   * @param {string} key The key associated with the stored data.
-   * @param {number} [validityPeriod=DEFAULT_CACHE_VALIDITY] The validity period in milliseconds.
-   * @returns {T | null} The parsed data if valid, or null if invalid or expired.
-   */
-  getFromLocalStorage<T>(
-    key: string,
-    validityPeriod: number = DEFAULT_CACHE_VALIDITY
-  ): T | null {
-    const item = localStorage.getItem(key);
-    if (!item) return null;
+    if (!isStorageAvailable()) {
+      return;
+    }
 
     try {
-      const parsed = JSON.parse(item);
-      const { timestamp, data } = parsed;
-
-      if (!timestamp || !data || !this.isCacheValid(timestamp, validityPeriod)) {
-        this.removeFromLocalStorage(key); // Remove expired data
-        return null;
-      }
-
-      return data;
+      const payload: CachedPayload<T> = {
+        timestamp: Date.now(),
+        data,
+        ...(validityPeriod !== undefined ? { validityPeriod } : {}),
+      };
+      window.localStorage.setItem(key, JSON.stringify(payload));
     } catch (error) {
-      console.error('Error parsing localStorage data:', error);
-      this.removeFromLocalStorage(key); // Clean up corrupted data
-      return null;
+      console.warn(`Unable to save "${key}" to localStorage:`, error);
     }
   },
 
   /**
-   * Removes an item from localStorage.
-   * @param {string} key The key associated with the item to remove.
+   * Retrieves and validates cached data from localStorage, automatically purging expired or corrupted entries.
    */
+  getFromLocalStorage<T>(
+    key: string,
+    validityPeriod: number = DEFAULT_CACHE_VALIDITY,
+  ): T | null {
+    if (!isStorageAvailable()) {
+      return null;
+    }
+
+    try {
+      const rawItem = window.localStorage.getItem(key);
+      if (!rawItem) {
+        return null;
+      }
+
+      const parsed = JSON.parse(rawItem) as Partial<CachedPayload<T>>;
+      const effectiveValidity = parsed.validityPeriod ?? validityPeriod;
+
+      if (
+        typeof parsed.timestamp !== 'number' ||
+        parsed.data === undefined ||
+        parsed.data === null ||
+        !this.isCacheValid(parsed.timestamp, effectiveValidity)
+      ) {
+        this.removeFromLocalStorage(key);
+        return null;
+      }
+
+      return parsed.data;
+    } catch (error) {
+      console.error(`Error reading "${key}" from localStorage:`, error);
+      this.removeFromLocalStorage(key);
+      return null;
+    }
+  },
+
   removeFromLocalStorage(key: string): void {
-    localStorage.removeItem(key);
+    if (!isStorageAvailable()) {
+      return;
+    }
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Ignore storage access errors
+    }
   },
 
-  /**
-   * Clears all localStorage data.
-   */
   clearAll(): void {
-    localStorage.clear();
+    if (!isStorageAvailable()) {
+      return;
+    }
+    try {
+      window.localStorage.clear();
+    } catch {
+      // Ignore storage access errors
+    }
   },
 
-  /**
-   * Determines if cached data is still valid based on its timestamp and a validity period.
-   * @param {number} timestamp The timestamp of the cached data.
-   * @param {number} validityPeriod The period in milliseconds for which the cache is considered valid.
-   * @returns {boolean} True if the cache is still valid, otherwise false.
-   */
   isCacheValid(
     timestamp: number,
-    validityPeriod: number = DEFAULT_CACHE_VALIDITY
+    validityPeriod: number = DEFAULT_CACHE_VALIDITY,
   ): boolean {
-    const now = Date.now();
-    return now - timestamp < validityPeriod;
+    return Date.now() - timestamp < validityPeriod;
   },
 };

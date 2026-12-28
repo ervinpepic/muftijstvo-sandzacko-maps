@@ -1,40 +1,91 @@
-<div class="container">
-  <div class="row d-none d-md-flex align-items-center justify-content-between">
-    <div class="col">
-      <h3
-        title="Naziv aplikacije" 
-        class="text-center mb-2 mt-5"
-        aria-label="Naziv aplikacije"
-      >
-        Muftijstvo sandžačko | mapa vakufa
-      </h3>
-    </div>
-    <div class="col-auto">
+<main class="mx-auto w-full max-w-[1360px] p-2 sm:p-4 md:pt-5">
+  <!-- Desktop Header Bar (Hidden on Mobile to Maximize Map Space) -->
+  <header class="mb-3.5 hidden items-center justify-between gap-2 px-1 md:flex">
+    <h1
+      class="text-xl font-bold tracking-tight text-slate-900 lg:text-2xl"
+      title="Naziv aplikacije"
+    >
+      Muftijstvo sandžačko <span class="text-logo">|</span> mapa vakufa
+    </h1>
+
+    <!-- Live Counter & Info Popover -->
+    <div #infoWrapper class="relative z-40">
       <button
-        class="btn btn-sm btn-bg-theme-style mt-5"
-        #popoverButton
-        data-bs-toggle="popover"
+        type="button"
+        class="inline-flex h-10 items-center gap-1.5 rounded-full border border-secondary/50 bg-primary px-3.5 text-sm font-semibold text-white shadow-sm transition hover:border-secondary hover:text-secondary"
+        [attr.aria-expanded]="isInfoOpen()"
+        aria-haspopup="dialog"
+        aria-controls="vakuf-info-popover"
+        title="Prikazuje broj upisanih vakufa"
+        (click)="toggleInfoPopover()"
       >
-        <span
-          class="material-symbols-outlined"
-          title="Prikazuje broj upisanih vakufa"
-          aria-label="Prikazuje broj upisanih vakufa"
-        > 
-          Info 
+        <span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">
+          info
         </span>
+        <span>{{ markerService.markersCount() }} vakufa</span>
+      </button>
+
+      @if (isInfoOpen()) {
+        <div
+          id="vakuf-info-popover"
+          class="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl border border-slate-200 bg-white p-3.5 text-slate-800 shadow-xl"
+          role="dialog"
+          aria-label="Informacije o mapi vakufa"
+        >
+          <div class="mb-1 flex items-center gap-1.5 text-sm font-bold text-primary">
+            <span class="material-symbols-outlined text-[18px] text-logo" aria-hidden="true">
+              mosque
+            </span>
+            <span>Digitalna baza vakufa</span>
+          </div>
+          <p class="m-0 text-xs leading-relaxed text-slate-600">
+            Trenutno upisano <strong class="text-slate-900">{{ markerService.markersCount() }}</strong>
+            vakufa na području Sandžaka.
+          </p>
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- Map Card Container -->
+  <section
+    class="rounded-2xl bg-primary shadow-xl ring-1 ring-black/5"
+    aria-label="Interaktivna mapa vakufa"
+  >
+    <app-navbar />
+
+    <div class="relative w-full overflow-hidden rounded-b-2xl">
+      <div
+        #mapContainer
+        id="map-canvas"
+        class="h-[calc(100dvh-76px)] min-h-[460px] w-full md:h-[clamp(560px,calc(100dvh-150px),850px)]"
+      ></div>
+
+      <!-- Loading Pill -->
+      @if (markerService.isLoading()) {
+        <div
+          class="absolute left-1/2 top-3.5 z-10 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-primary/95 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md sm:text-sm"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="h-2.5 w-2.5 animate-ping rounded-full bg-secondary" aria-hidden="true"></span>
+          <span>Učitavanje vakufa...</span>
+        </div>
+      }
+
+      <!-- Floating Reset Map View Button -->
+      <button
+        type="button"
+        class="absolute bottom-6 left-3.5 z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-secondary/60 bg-primary px-3 text-xs font-semibold text-white shadow-lg transition hover:border-secondary hover:text-secondary sm:px-3.5 sm:text-sm"
+        title="Prikaži cijelu teritoriju Sandžaka"
+        aria-label="Resetuj prikaz mape"
+        (click)="resetMapView()"
+      >
+        <span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">
+          my_location
+        </span>
+        <span class="hidden sm:inline">Prikaži cio Sandžak</span>
       </button>
     </div>
-  </div>
-
-  <div class="row mt-3">
-    <div class="col">
-      <app-navbar></app-navbar>
-    </div>
-  </div>
-
-  <div class="row">
-    <div class="col">
-      <div #mapContainer id="map-canvas"></div>
-    </div>
-  </div>
-</div>
+  </section>
+</main>

@@ -1,6 +1,5 @@
-import { Injectable } from '@angular/core';
-import { Firestore } from '@angular/fire/firestore';
-import { collection, getDocs } from 'firebase/firestore';
+import { Injectable, inject, signal } from '@angular/core';
+import { Firestore, collection, getDocs } from '@angular/fire/firestore';
 import { SandzakCity } from '../database/sandzak-cities';
 import { VakufObjectType } from '../database/vakuf-types';
 import { Marker } from '../interface/Marker';
@@ -9,72 +8,56 @@ import {
   markerHoverEffect,
 } from '../styles/marker/marker-events';
 import { StorageUtil } from '../utils/local-storage-util';
-import {vakufMarkerData} from '../database/database-seed';
-/**
- * Service responsible for creating markers and clusters on Google Maps.
- * Initialize markers on the map an clusters them when there a collision
- */
+
+const CACHE_KEY = 'cachedMarkerData';
+const MARKER_ICON_PATH = 'assets/icons/marker_main.svg';
+
 @Injectable({
   providedIn: 'root',
 })
 export class MarkerService {
+  private readonly firestore = inject(Firestore);
+
   public map?: google.maps.Map;
   public markers: google.maps.marker.AdvancedMarkerElement[] = [];
-  // Maps markers to their custom data
-  public markerDataMap = new Map<
+  public readonly markerDataMap = new Map<
     google.maps.marker.AdvancedMarkerElement,
     Marker
   >();
-  private _markersNumber: number = 0;
-  private vakufMarkerData: Marker[] = vakufMarkerData;
 
-  constructor(private firestore: Firestore) {}
+  /** Reactive signals for UI loading state and total marker count */
+  readonly markersCount = signal<number>(0);
+  readonly isLoading = signal<boolean>(false);
 
-  // Getter to access the number of markers
   get markersNumber(): number {
-    return this._markersNumber;
+    return this.markersCount();
   }
 
-  /**
-   * Returns an array of vakuf object types.
-   * @returns {string[]} Array of vakuf object types as strings.
-   */
   getVakufObjectTypes(): string[] {
     return Object.values(VakufObjectType);
   }
 
-  /**
-   * Returns an array of cities in Sandzak.
-   * @returns {string[]} Array of city names as strings.
-   */
   getVakufCities(): string[] {
     return Object.values(SandzakCity);
   }
 
-  /**
-   * Saves marker data array to local storage with a timestamp.
-   * @param {Marker[]} markerData - Array of custom marker data to be saved.
-   */
   private saveMarkerDataToLocalStorage(markerData: Marker[]): void {
-    StorageUtil.saveToLocalStorage('cachedMarkerData', markerData);
+    if (markerData.length > 0) {
+      StorageUtil.saveToLocalStorage(CACHE_KEY, markerData);
+    }
   }
 
-  /**
-   * Retrieves marker data from local storage if not older than one month.
-   * @returns {Marker[] | null} Array of custom marker data or null if not found or expired.
-   */
   private getMarkerDataFromLocalStorage(): Marker[] | null {
-    return StorageUtil.getFromLocalStorage<Marker[]>('cachedMarkerData');
+    return StorageUtil.getFromLocalStorage<Marker[]>(CACHE_KEY);
   }
 
   /**
-   * Fetches marker data, preferring cached data when available.
-   * @returns {Promise<Marker[]>} Promise resolving to an array of custom marker data.
+   * Fetches marker data from localStorage cache or Firestore.
    */
   async getMarkers(): Promise<Marker[]> {
     const cachedData = this.getMarkerDataFromLocalStorage();
-    if (cachedData) {
-      this._markersNumber = cachedData.length;
+    if (cachedData && cachedData.length > 0) {
+      this.markersCount.set(cachedData.length);
       return cachedData;
     }
 
@@ -82,78 +65,89 @@ export class MarkerService {
       const markersCollection = collection(this.firestore, 'markers');
       const querySnapshot = await getDocs(markersCollection);
       const fetchedMarkersData: Marker[] = querySnapshot.docs.map(
-        (doc) => doc.data() as Marker
+        (doc) => doc.data() as Marker,
       );
 
       this.saveMarkerDataToLocalStorage(fetchedMarkersData);
-      this._markersNumber = fetchedMarkersData.length;
+      this.markersCount.set(fetchedMarkersData.length);
       return fetchedMarkersData;
     } catch (error) {
-      console.error('Error while fetching markers => ', error);
-      this._markersNumber = 0;
-
+      console.error('Error while fetching markers:', error);
+      this.markersCount.set(0);
       return [];
     }
   }
 
   /**
-   * Creates markers on the map using fetched marker data.
-   * @param {google.maps.Map} map - The Google Maps instance on which to create markers.
-   * @returns {Promise<void>} Promise that resolves when markers are created.
+   * Clears existing markers and renders all waqf markers on the map.
    */
   async createMarkers(map: google.maps.Map): Promise<void> {
-    this.markers.forEach((marker) => (marker.map = null));
-    this.markers = [];
-    this.markerDataMap.clear();
+    this.clearMarkers();
+    this.isLoading.set(true);
 
     try {
-      const markerAdditionalData = await this.getMarkers();
+      const [markerAdditionalData, markerLibrary] = await Promise.all([
+        this.getMarkers(),
+        google.maps.importLibrary('marker') as Promise<google.maps.MarkerLibrary>,
+      ]);
+
+      const { AdvancedMarkerElement } = markerLibrary;
 
       for (const markerData of markerAdditionalData) {
-        const marker = await this.createMarker(markerData, map);
+        if (!markerData?.position) {
+          continue;
+        }
+        const marker = this.buildMarker(
+          AdvancedMarkerElement,
+          markerData,
+          map,
+        );
         this.markers.push(marker);
         this.markerDataMap.set(marker, markerData);
       }
     } catch (error) {
       console.warn('Error while creating markers:', error);
+    } finally {
+      this.isLoading.set(false);
     }
   }
 
-  /**
-   * Creates a single marker and associates it with custom data.
-   * @param {Marker} markerData - Custom data for the marker.
-   * @param {google.maps.Map} map - The Google Maps instance to place the marker on.
-   * @returns {google.maps.advancedMarkerElement} The created advanced marker instance.
-   */
-  private async createMarker(
+  private buildMarker(
+    AdvancedMarkerElement: typeof google.maps.marker.AdvancedMarkerElement,
     markerData: Marker,
-    map: google.maps.Map
-  ): Promise<google.maps.marker.AdvancedMarkerElement> {
-    const { AdvancedMarkerElement } = (await google.maps.importLibrary(
-      'marker'
-    )) as google.maps.MarkerLibrary;
-
-    const svgImageElement = document.createElement('img');
-    svgImageElement.src = '../assets/icons/marker_main.svg';
-    svgImageElement.width = 40;
-    svgImageElement.height = 40;
-    svgImageElement.style.transform = 'scale(1.3)';
-    svgImageElement.title = markerData.vakufName;
+    map: google.maps.Map,
+  ): google.maps.marker.AdvancedMarkerElement {
+    const iconEl = document.createElement('img');
+    iconEl.src = MARKER_ICON_PATH;
+    iconEl.alt = markerData.vakufName;
+    iconEl.width = 40;
+    iconEl.height = 40;
+    iconEl.style.transform = 'scale(1.3)';
+    iconEl.title = markerData.vakufName;
 
     const marker = new AdvancedMarkerElement({
       position: markerData.position,
-      map: map,
-      content: svgImageElement,
+      map,
+      content: iconEl,
+      title: markerData.vakufName,
       collisionBehavior:
         google.maps.CollisionBehavior.OPTIONAL_AND_HIDES_LOWER_PRIORITY,
       gmpDraggable: false,
       gmpClickable: true,
     });
 
-    markerHoverEffect(marker, svgImageElement);
+    markerHoverEffect(marker, iconEl);
     markerClickListener(marker, map, markerData);
 
     return marker;
   }
 
+  clearMarkers(): void {
+    this.markers.forEach((marker) => {
+      google.maps.event.clearInstanceListeners(marker);
+      marker.map = null;
+    });
+    this.markers = [];
+    this.markerDataMap.clear();
+  }
 }

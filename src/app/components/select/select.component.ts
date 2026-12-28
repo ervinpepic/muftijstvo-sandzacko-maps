@@ -1,67 +1,77 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, ViewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
 import { EllipsisPipe } from '../../pipes/ellipsis.pipe';
 import { FilterService } from '../../services/filter.service';
-import { MarkerService } from '../../services/marker.service';
 import { MapService } from '../../services/map.service';
+import { MarkerService } from '../../services/marker.service';
 
 @Component({
   selector: 'app-select',
   standalone: true,
-  imports: [NgSelectModule, FormsModule, CommonModule, EllipsisPipe],
+  imports: [NgSelectModule, FormsModule, EllipsisPipe],
   templateUrl: './select.component.html',
   styleUrl: './select.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SelectComponent implements OnInit {
-  //References the NgSelectComponent instance for vakuf names and cities.
-  @ViewChild('openVakufNames') openVakufNames!: NgSelectComponent;
-  @ViewChild('openCities') openCities!: NgSelectComponent;
-  @ViewChild('openVakufTypes') openVakufTypes!: NgSelectComponent;
+  private readonly markerService = inject(MarkerService);
+  private readonly filterService = inject(FilterService);
+  private readonly mapService = inject(MapService);
 
-  protected filteredMarkersNames: string[] = []; // An array to store the names of filtered markers.
-  private filteredMarkers: google.maps.marker.AdvancedMarkerElement[] = []; // An array to store filtered markers.
-  protected vakufObjectTypes?: string[]; // A list of object types received from the server.
-  protected vakufCities?: string[]; // A list of cities received from the server.
+  readonly openVakufNames = viewChild<NgSelectComponent>('openVakufNames');
+  readonly openCities = viewChild<NgSelectComponent>('openCities');
+  readonly openVakufTypes = viewChild<NgSelectComponent>('openVakufTypes');
 
-  // Setters to upodate these properties  in the filter service.
-  set selectedVakufType(value: string) {
-    this.filterService.selectedVakufType = value;
+  protected readonly filteredMarkersNames = signal<string[]>([]);
+  protected readonly vakufObjectTypes = signal<string[]>([]);
+  protected readonly vakufCities = signal<string[]>([]);
+
+  private filteredMarkers: google.maps.marker.AdvancedMarkerElement[] = [];
+
+  get selectedVakufType(): string | null {
+    return this.filterService.selectedVakufType || null;
+  }
+  set selectedVakufType(value: string | null) {
+    this.filterService.selectedVakufType = value ?? '';
   }
 
-  set selectedCity(value: string) {
-    this.filterService.selectedCity = value;
+  get selectedCity(): string | null {
+    return this.filterService.selectedCity || null;
+  }
+  set selectedCity(value: string | null) {
+    this.filterService.selectedCity = value ?? '';
   }
 
+  get selectedVakufName(): string | null {
+    return this.filterService.selectedVakufName ?? null;
+  }
   set selectedVakufName(value: string | null) {
     this.filterService.selectedVakufName = value;
   }
 
-  /**
-   * Constructs the SelectComponent.
-   * @param markerService - Provides marker related functionalities.
-   * @param filterService - Provides filtering capabilities.
-   */
-  constructor(
-    private markerService: MarkerService,
-    private filterService: FilterService,
-    private mapService: MapService,
-  ) {}
+  protected get hasActiveFilters(): boolean {
+    return Boolean(
+      this.selectedVakufType || this.selectedCity || this.selectedVakufName,
+    );
+  }
 
   ngOnInit(): void {
     try {
-      this.vakufCities = this.markerService.getVakufCities();
-      this.vakufObjectTypes = this.markerService.getVakufObjectTypes();
+      this.vakufCities.set(this.markerService.getVakufCities() ?? []);
+      this.vakufObjectTypes.set(this.markerService.getVakufObjectTypes() ?? []);
     } catch (error) {
-      console.error('Error fetching data:', error);
+      console.error('Error fetching filter options:', error);
     }
   }
 
-  /**
-   * Filters markers at the component level and updates the filteredMarkers property.
-   * Catches and logs any errors that occur during the filtering process.
-   */
   protected filterMarkers(): void {
     try {
       this.filteredMarkers = this.filterService.filterMarkers(
@@ -72,29 +82,18 @@ export class SelectComponent implements OnInit {
     }
   }
 
-  /**
-   * Filters marker names based on the selected vakuf type and city.
-   * Retrieve the custom data associated with the marker
-   * Return the vakufName if customData is found, otherwise return null
-   * Resets the selected vakuf name to trigger overall marker filtering.
-   */
   protected filterMarkersNames(): void {
     this.filterMarkers();
 
-    if (
-      !this.selectedVakufType &&
-      !this.selectedCity &&
-      !this.selectedVakufName
-    ) {
+    if (!this.hasActiveFilters) {
       this.filterService.resetMapToInitialState();
     }
-    this.filteredMarkersNames = this.filteredMarkers
-      .map((marker) => {
-        const customData = this.markerService.markerDataMap.get(marker);
-        return customData ? customData.vakufName : null;
-      })
+
+    const names = this.filteredMarkers
+      .map((marker) => this.markerService.markerDataMap.get(marker)?.vakufName ?? null)
       .filter((name): name is string => name !== null);
 
+    this.filteredMarkersNames.set(names);
     this.updateMapMarkers();
   }
 
@@ -115,35 +114,40 @@ export class SelectComponent implements OnInit {
     }
   }
 
-  /**
-   * Opens the city dropdown when a vakuf type is selected.
-   */
-  protected handleVakufTypeChange(): void {
+  protected handleVakufTypeChange(value: string | null): void {
     this.closeAllDropdowns();
-    this.openCities.open();
+    if (value) {
+      this.openCities()?.open();
+    }
   }
 
-  /**
-   * Closes the city dropdown and opens the vakuf names dropdown when a city is selected.
-   */
-  protected handleCityChange(): void {
+  protected handleCityChange(value: string | null): void {
     this.closeAllDropdowns();
-    this.openVakufNames.open();
+    if (value) {
+      this.openVakufNames()?.open();
+    }
   }
 
-  /**
-   * Handles changes in marker names dropdown.
-   */
   protected handleMarkersNamesChange(): void {
     this.closeAllDropdowns();
   }
 
-  /**
-   * Closes all dropdowns to avoid multiple being open at the same time.
-   */
+  protected resetAllFilters(): void {
+    this.selectedVakufType = null;
+    this.selectedCity = null;
+    this.selectedVakufName = null;
+    this.filteredMarkersNames.set([]);
+    this.closeAllDropdowns();
+    this.filterService.resetMapToInitialState();
+  }
+
   private closeAllDropdowns(): void {
-    if (this.openVakufTypes.isOpen()) this.openVakufTypes.close();
-    if (this.openCities.isOpen()) this.openCities.close();
-    if (this.openVakufNames.isOpen()) this.openVakufNames.close();
+    const types = this.openVakufTypes();
+    const cities = this.openCities();
+    const names = this.openVakufNames();
+
+    if (types?.isOpen) types.close();
+    if (cities?.isOpen) cities.close();
+    if (names?.isOpen) names.close();
   }
 }
