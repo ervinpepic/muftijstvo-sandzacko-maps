@@ -7,9 +7,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  HostListener,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -23,10 +23,7 @@ import { FilterService } from '../../services/filter.service';
 import { MarkerService } from '../../services/marker.service';
 import { handleSearchNavigationKeys } from '../../utils/arrow-key-handler';
 import { generateSearchSuggestions } from '../../utils/generate-search-suggestions';
-import {
-  isNumericInput,
-  validateInputField,
-} from '../../utils/input-validators';
+import { validateInputField } from '../../utils/input-validators';
 
 @Component({
   selector: 'app-search',
@@ -59,6 +56,21 @@ export class SearchComponent implements OnInit {
 
   protected readonly searchQueryChanges = new Subject<string>();
 
+  private readonly closeOnOutsideClickEffect = effect((onCleanup) => {
+    if (!this.isSuggestionsVisible()) {
+      return;
+    }
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (!this.hostEl.nativeElement.contains(event.target as Node)) {
+        this.isSuggestionsVisible.set(false);
+      }
+    };
+
+    document.addEventListener('click', handleDocumentClick);
+    onCleanup(() => document.removeEventListener('click', handleDocumentClick));
+  });
+
   get searchQuery(): string {
     return this.filterService.searchQuery;
   }
@@ -81,7 +93,11 @@ export class SearchComponent implements OnInit {
         } else {
           this.selectedNumberOfMarkers.set(undefined);
           this.hasInvalidEmptyResult.set(false);
-          this.filterService.resetMapToInitialState();
+          if (this.filterService.hasActiveFilters()) {
+            this.filterMarkers();
+          } else {
+            this.filterService.resetMapToInitialState();
+          }
         }
       });
 
@@ -101,13 +117,6 @@ export class SearchComponent implements OnInit {
       });
   }
 
-  @HostListener('document:click', ['$event'])
-  protected onDocumentClick(event: MouseEvent): void {
-    if (!this.hostEl.nativeElement.contains(event.target as Node)) {
-      this.isSuggestionsVisible.set(false);
-    }
-  }
-
   protected onInputFocus(): void {
     if (this.searchSuggestionsList().length > 0 && this.hasActiveQuery) {
       this.isSuggestionsVisible.set(true);
@@ -118,7 +127,12 @@ export class SearchComponent implements OnInit {
     this.searchQuery = '';
     this.selectedNumberOfMarkers.set(undefined);
     this.resetSuggestions();
-    this.filterService.resetMapToInitialState();
+
+    if (this.filterService.hasActiveFilters()) {
+      this.filterMarkers();
+    } else {
+      this.filterService.resetMapToInitialState();
+    }
   }
 
   private filterMarkers(): void {
@@ -126,9 +140,6 @@ export class SearchComponent implements OnInit {
       const filteredMarkers = this.filterService.filterMarkers(
         this.markerService.markers,
       );
-      filteredMarkers.forEach((marker) => {
-        marker.map = this.markerService.map;
-      });
       this.selectedNumberOfMarkers.set(filteredMarkers.length);
     } catch (error) {
       console.error('Error filtering markers:', error);
@@ -138,7 +149,9 @@ export class SearchComponent implements OnInit {
   private generateSuggestions(inputValue: string): void {
     const filteredMarkerData = this.filterService.filteredMarkers
       .map((marker) => this.markerService.markerDataMap.get(marker))
-      .filter((markerData): markerData is Marker => Boolean(markerData?.vakufName));
+      .filter((markerData): markerData is Marker =>
+        Boolean(markerData?.vakufName),
+      );
 
     const suggestions =
       generateSearchSuggestions(filteredMarkerData, inputValue) || [];
@@ -156,13 +169,13 @@ export class SearchComponent implements OnInit {
   }
 
   private updateSearchQuery(inputValue: string): void {
-    if (!inputValue.trim()) {
+    const trimmed = inputValue.trim();
+    if (!trimmed) {
       return;
     }
-    const [numberPart] = inputValue.split(' ');
-    this.filterService.searchQuery = isNumericInput(numberPart)
-      ? numberPart
-      : inputValue;
+    const [parcelPart] = trimmed.split(' • ');
+    this.filterService.searchQuery =
+      trimmed.includes(' • ') && parcelPart ? parcelPart : trimmed;
   }
 
   private resetSuggestions(): void {
@@ -179,6 +192,10 @@ export class SearchComponent implements OnInit {
     if (event.key === 'Escape') {
       this.isSuggestionsVisible.set(false);
       return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
     }
 
     const currentViewport = this.viewport();

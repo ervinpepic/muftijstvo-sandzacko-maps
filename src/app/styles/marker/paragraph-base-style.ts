@@ -1,8 +1,5 @@
 import { Marker } from '../../interface/Marker';
 
-export const linkSuccess =
-  'link-success link-offset-2 link-offset-3-hover link-underline link-underline-opacity-0 link-underline-opacity-75-hover';
-
 export interface ParagraphDetail {
   icon: string;
   title: string;
@@ -57,10 +54,9 @@ export const createParagraphHTML = (
   icon: string,
   title: string,
   content: string,
-  isHtml: boolean = false,
+  _isHtml: boolean = false,
 ): string => {
   const cleanTitle = escapeHtml(title.replace(/:\s*$/, ''));
-  const displayContent = isHtml ? content : content;
 
   return `
     <div
@@ -107,7 +103,7 @@ export const createParagraphHTML = (
           color: #111827;
           word-break: break-word;
         ">
-          ${displayContent}
+          ${content}
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ let sharedInfoWindow: google.maps.InfoWindow | undefined;
 const boundMaps = new WeakSet<google.maps.Map>();
 let lastMarkerOpenTimestamp = 0;
 let hoverIconAvailable = true;
+let activePanIdleListener: google.maps.MapsEventListener | undefined;
 
 if (typeof Image !== 'undefined') {
   const preloadHover = new Image();
@@ -57,12 +58,15 @@ function centerInfoWindowInViewport(
   position: google.maps.LatLng | google.maps.LatLngLiteral,
   offsetY: number,
 ): void {
-  // Prvo centriramo marker tačno na sredinu ekrana
+  if (activePanIdleListener) {
+    google.maps.event.removeListener(activePanIdleListener);
+    activePanIdleListener = undefined;
+  }
+
   map.panTo(position);
 
-  // Čekamo da se panTo završi ('idle'), pa tek onda spuštamo kameru nagore
-  // (što pomjera marker i InfoWindow nadole, ispod gornjeg menija i Mapa/Satelit kontrola)
-  google.maps.event.addListenerOnce(map, 'idle', () => {
+  activePanIdleListener = google.maps.event.addListenerOnce(map, 'idle', () => {
+    activePanIdleListener = undefined;
     map.panBy(0, offsetY);
   });
 }
@@ -88,16 +92,15 @@ export function markerClickListener(
     event.stopPropagation();
     lastMarkerOpenTimestamp = Date.now();
 
-    const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const viewportWidth =
+      typeof window !== 'undefined' ? window.innerWidth : 1024;
     const isMobile = viewportWidth < 768;
-    const dynamicMaxWidth = isMobile
-      ? Math.max(260, viewportWidth - 32)
-      : 600;
+    const dynamicMaxWidth = isMobile ? Math.max(260, viewportWidth - 32) : 600;
 
     if (!sharedInfoWindow) {
       sharedInfoWindow = new google.maps.InfoWindow({
         maxWidth: dynamicMaxWidth,
-        disableAutoPan: true, // Gasimo ugrađeni autoPan da ne bi poništio naš panBy
+        disableAutoPan: true,
       });
     } else {
       sharedInfoWindow.setOptions({
@@ -113,7 +116,7 @@ export function markerClickListener(
     });
 
     if (marker.position) {
-      // -210px na mobilnom spušta marker u donju trećinu ekrana, ostavljajući pun prostor za InfoWindow gore
+      // -260px na mobilnom spušta marker u donju trećinu ekrana, ostavljajući pun prostor za InfoWindow gore
       centerInfoWindowInViewport(map, marker.position, isMobile ? -260 : -160);
 
       if (isMobile) {
@@ -131,5 +134,9 @@ export function markerClickListener(
 }
 
 export function closeActiveInfoWindow(): void {
+  if (activePanIdleListener) {
+    google.maps.event.removeListener(activePanIdleListener);
+    activePanIdleListener = undefined;
+  }
   sharedInfoWindow?.close();
 }

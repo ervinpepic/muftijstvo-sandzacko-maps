@@ -88,7 +88,9 @@ export class MarkerService {
     try {
       const [markerAdditionalData, markerLibrary] = await Promise.all([
         this.getMarkers(),
-        google.maps.importLibrary('marker') as Promise<google.maps.MarkerLibrary>,
+        google.maps.importLibrary(
+          'marker',
+        ) as Promise<google.maps.MarkerLibrary>,
       ]);
 
       const { AdvancedMarkerElement } = markerLibrary;
@@ -97,11 +99,7 @@ export class MarkerService {
         if (!markerData?.position) {
           continue;
         }
-        const marker = this.buildMarker(
-          AdvancedMarkerElement,
-          markerData,
-          map,
-        );
+        const marker = this.buildMarker(AdvancedMarkerElement, markerData, map);
         this.markers.push(marker);
         this.markerDataMap.set(marker, markerData);
       }
@@ -120,11 +118,10 @@ export class MarkerService {
     const iconEl = document.createElement('img');
     iconEl.src = MARKER_ICON_PATH;
     iconEl.alt = markerData.vakufName;
-    iconEl.width = 40;
-    iconEl.height = 40;
-    iconEl.style.transform = 'scale(1.3)';
+    iconEl.width = 44;
+    iconEl.height = 44;
+    iconEl.style.transform = 'scale(1)';
     iconEl.title = markerData.vakufName;
-
     const marker = new AdvancedMarkerElement({
       position: markerData.position,
       map,
@@ -132,7 +129,6 @@ export class MarkerService {
       title: markerData.vakufName,
       collisionBehavior:
         google.maps.CollisionBehavior.OPTIONAL_AND_HIDES_LOWER_PRIORITY,
-      gmpDraggable: false,
       gmpClickable: true,
     });
 

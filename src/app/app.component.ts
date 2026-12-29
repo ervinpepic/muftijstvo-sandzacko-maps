@@ -2,9 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  HostListener,
   OnDestroy,
   OnInit,
+  effect,
   inject,
   signal,
   viewChild,
@@ -19,7 +19,6 @@ import { MarkerService } from './services/marker.service';
   standalone: true,
   imports: [NavbarComponent],
   templateUrl: './app.component.html',
-  styleUrl: './app.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent implements OnInit, OnDestroy {
@@ -32,6 +31,33 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly infoWrapper = viewChild<ElementRef<HTMLElement>>('infoWrapper');
 
   protected readonly isInfoOpen = signal(false);
+
+  private readonly closeOnOutsideClickEffect = effect((onCleanup) => {
+    if (!this.isInfoOpen()) {
+      return;
+    }
+
+    const handleClick = (event: MouseEvent) => {
+      const wrapperEl = this.infoWrapper()?.nativeElement;
+      if (wrapperEl && !wrapperEl.contains(event.target as Node)) {
+        this.isInfoOpen.set(false);
+      }
+    };
+
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        this.isInfoOpen.set(false);
+      }
+    };
+
+    document.addEventListener('click', handleClick);
+    document.addEventListener('keydown', handleKeydown);
+
+    onCleanup(() => {
+      document.removeEventListener('click', handleClick);
+      document.removeEventListener('keydown', handleKeydown);
+    });
+  });
 
   async ngOnInit(): Promise<void> {
     await this.mapService.initializeMap(this.mapContainer());
@@ -51,23 +77,5 @@ export class AppComponent implements OnInit, OnDestroy {
     this.filterService.selectedVakufType = null;
     this.filterService.selectedVakufName = null;
     this.filterService.resetMapToInitialState();
-  }
-
-  @HostListener('document:click', ['$event'])
-  protected onDocumentClick(event: MouseEvent): void {
-    if (!this.isInfoOpen()) {
-      return;
-    }
-    const wrapperEl = this.infoWrapper()?.nativeElement;
-    if (wrapperEl && !wrapperEl.contains(event.target as Node)) {
-      this.isInfoOpen.set(false);
-    }
-  }
-
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (this.isInfoOpen()) {
-      this.isInfoOpen.set(false);
-    }
   }
 }

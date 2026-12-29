@@ -10,7 +10,6 @@ import { FormsModule } from '@angular/forms';
 import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
 import { EllipsisPipe } from '../../pipes/ellipsis.pipe';
 import { FilterService } from '../../services/filter.service';
-import { MapService } from '../../services/map.service';
 import { MarkerService } from '../../services/marker.service';
 
 @Component({
@@ -24,7 +23,6 @@ import { MarkerService } from '../../services/marker.service';
 export class SelectComponent implements OnInit {
   private readonly markerService = inject(MarkerService);
   private readonly filterService = inject(FilterService);
-  private readonly mapService = inject(MapService);
 
   readonly openVakufNames = viewChild<NgSelectComponent>('openVakufNames');
   readonly openCities = viewChild<NgSelectComponent>('openCities');
@@ -34,33 +32,35 @@ export class SelectComponent implements OnInit {
   protected readonly vakufObjectTypes = signal<string[]>([]);
   protected readonly vakufCities = signal<string[]>([]);
 
-  private filteredMarkers: google.maps.marker.AdvancedMarkerElement[] = [];
-
   get selectedVakufType(): string | null {
-    return this.filterService.selectedVakufType || null;
+    return this.filterService.selectedVakufType;
   }
   set selectedVakufType(value: string | null) {
-    this.filterService.selectedVakufType = value ?? '';
+    this.filterService.selectedVakufType = value ?? null;
   }
 
   get selectedCity(): string | null {
-    return this.filterService.selectedCity || null;
+    return this.filterService.selectedCity;
   }
   set selectedCity(value: string | null) {
-    this.filterService.selectedCity = value ?? '';
+    this.filterService.selectedCity = value ?? null;
   }
 
   get selectedVakufName(): string | null {
-    return this.filterService.selectedVakufName ?? null;
+    return this.filterService.selectedVakufName;
   }
   set selectedVakufName(value: string | null) {
-    this.filterService.selectedVakufName = value;
+    this.filterService.selectedVakufName = value ?? null;
   }
 
   protected get hasActiveFilters(): boolean {
     return Boolean(
       this.selectedVakufType || this.selectedCity || this.selectedVakufName,
     );
+  }
+
+  private get isDesktop(): boolean {
+    return typeof window !== 'undefined' && window.innerWidth >= 1024;
   }
 
   ngOnInit(): void {
@@ -72,58 +72,61 @@ export class SelectComponent implements OnInit {
     }
   }
 
-  protected filterMarkers(): void {
+  protected filterMarkersNames(): void {
     try {
-      this.filteredMarkers = this.filterService.filterMarkers(
-        this.markerService.markers,
-      );
+      this.filterService.filterMarkers(this.markerService.markers);
     } catch (error) {
       console.warn('Error filtering markers:', error);
     }
-  }
 
-  protected filterMarkersNames(): void {
-    this.filterMarkers();
-
-    if (!this.hasActiveFilters) {
+    if (!this.filterService.hasActiveFilters()) {
       this.filterService.resetMapToInitialState();
     }
 
-    const names = this.filteredMarkers
-      .map((marker) => this.markerService.markerDataMap.get(marker)?.vakufName ?? null)
-      .filter((name): name is string => name !== null);
-
-    this.filteredMarkersNames.set(names);
-    this.updateMapMarkers();
+    this.refreshAvailableVakufNames();
   }
 
-  protected updateMapMarkers(): void {
-    try {
-      const filteredSet = new Set(this.filteredMarkers);
-      this.markerService.markers.forEach((marker) => {
-        if (!filteredSet.has(marker)) {
-          marker.map = null;
-        }
-      });
-
-      this.filteredMarkers.forEach((marker) => {
-        marker.map = this.mapService.map;
-      });
-    } catch (error) {
-      console.warn('Error updating markers on map:', error);
+  /**
+   * Ensures the "Naziv vakufa" dropdown is populated even if clicked directly
+   * before choosing a type or city.
+   */
+  protected ensureVakufNamesPopulated(): void {
+    if (this.filteredMarkersNames().length === 0) {
+      this.refreshAvailableVakufNames();
     }
+  }
+
+  private refreshAvailableVakufNames(): void {
+    const availableNames = new Set<string>();
+
+    for (const marker of this.markerService.markers) {
+      const data = this.markerService.markerDataMap.get(marker);
+      if (!data?.vakufName) continue;
+
+      const cityMatches = !this.selectedCity || data.city === this.selectedCity;
+      const typeMatches =
+        !this.selectedVakufType || data.vakufType === this.selectedVakufType;
+
+      if (cityMatches && typeMatches) {
+        availableNames.add(data.vakufName);
+      }
+    }
+
+    this.filteredMarkersNames.set(
+      Array.from(availableNames).sort((a, b) => a.localeCompare(b, 'bs')),
+    );
   }
 
   protected handleVakufTypeChange(value: string | null): void {
     this.closeAllDropdowns();
-    if (value) {
+    if (value && this.isDesktop) {
       this.openCities()?.open();
     }
   }
 
   protected handleCityChange(value: string | null): void {
     this.closeAllDropdowns();
-    if (value) {
+    if (value && this.isDesktop) {
       this.openVakufNames()?.open();
     }
   }

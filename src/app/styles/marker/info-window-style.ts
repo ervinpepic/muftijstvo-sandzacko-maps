@@ -1,5 +1,8 @@
 import { Marker } from '../../interface/Marker';
-import { createParagraphHTML, getParagraphDetails } from './paragraph-base-style';
+import {
+  createParagraphHTML,
+  getParagraphDetails,
+} from './paragraph-base-style';
 
 function escapeHtml(value: string | null | undefined): string {
   if (!value) {
@@ -20,8 +23,10 @@ function buildDirectionsUrl(
     return '';
   }
 
-  const lat = typeof position.lat === 'function' ? position.lat() : position.lat;
-  const lng = typeof position.lng === 'function' ? position.lng() : position.lng;
+  const lat =
+    typeof position.lat === 'function' ? position.lat() : position.lat;
+  const lng =
+    typeof position.lng === 'function' ? position.lng() : position.lng;
 
   if (typeof lat !== 'number' || typeof lng !== 'number') {
     return '';
@@ -46,10 +51,9 @@ export function infoWindowStyle(marker: Marker, isMobile = false): string {
   const safeType = escapeHtml(marker.vakufType || 'Vakuf');
   const safeImage = escapeHtml(marker.vakufImage);
 
-  // Prilagođen tekst dugmeta u zavisnosti da li je džamija ili parcela/livada
   const photoToggleLabel = isMosque
     ? 'Prikaži fotografiju džamije'
-    : 'Prikaži fotografiju vakufa / livade';
+    : 'Prikaži fotografiju vakufa';
 
   const paragraphDetails = getParagraphDetails(marker);
   const paragraphsHtml = paragraphDetails
@@ -61,16 +65,15 @@ export function infoWindowStyle(marker: Marker, isMobile = false): string {
   const mapsDirectionsUrl = buildDirectionsUrl(marker.position);
   const mailtoUrl = buildMailtoUrl(marker.vakufName);
 
-  // Na desktopu 2 kolone (ako ima slike), na mobilnom striktno 1 kolona
   const gridColumns =
-    !isMobile && safeImage ? 'minmax(0, 1.15fr) minmax(0, 1fr)' : 'minmax(0, 1fr)';
+    !isMobile && safeImage
+      ? 'minmax(0, 1.15fr) minmax(0, 1fr)'
+      : 'minmax(0, 1fr)';
 
   return `
     <div style="
       width: 100%;
       max-width: ${isMobile ? 'calc(100vw - 56px)' : '580px'};
-      max-height: ${isMobile ? '62vh' : 'none'};
-      overflow-y: ${isMobile ? 'auto' : 'visible'};
       box-sizing: border-box;
       padding: 4px 2px 2px;
       font-family: inherit;

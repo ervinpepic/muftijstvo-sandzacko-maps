@@ -50,6 +50,7 @@
     notFoundText="Nema rezultata"
     clearAllText="Obriši"
     [(ngModel)]="selectedVakufName"
+    (open)="ensureVakufNamesPopulated()"
     (ngModelChange)="filterMarkersNames(); handleMarkersNamesChange()"
   >
     @for (name of filteredMarkersNames(); track name) {

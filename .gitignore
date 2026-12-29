@@ -1,12 +1,13 @@
 # See http://help.github.com/ignore-files/ for more about ignoring files.
 
 
-
 #DB ignore
 
 /src/app/database/database-seed.ts
 /src/app/polygons/sandzak/*.ts
 /src/environments/*.ts
+!/src/environments/environment.example.ts
+
 /src/assets/images/land
 /src/assets/images/mosques
 /src/assets/images/buildings
@@ -52,3 +53,14 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Environment Variables
+.env
+.env.*
+*.tsbuildinfo

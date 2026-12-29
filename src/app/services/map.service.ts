@@ -68,18 +68,16 @@ export class MapService {
   async initializeMap(mapContainer: ElementRef<HTMLElement>): Promise<void> {
     try {
       await this.loadGoogleMapsAPI();
-      this.createMap(mapContainer);
-
-      if (this.map) {
-        this.markerService.map = this.map;
-      }
+      await this.createMap(mapContainer);
     } catch (error) {
       this.apiLoadPromise = undefined;
       console.error('Error while loading Google Maps API:', error);
     }
   }
 
-  private createMap(mapContainer: ElementRef<HTMLElement>): void {
+  private async createMap(
+    mapContainer: ElementRef<HTMLElement>,
+  ): Promise<void> {
     const mapOptions: google.maps.MapOptions = {
       center: INITIAL_CENTER,
       zoom: getInitialZoomLevel(),
@@ -97,15 +95,20 @@ export class MapService {
       },
     };
 
-    this.map = new google.maps.Map(mapContainer.nativeElement, mapOptions);
+    const mapInstance = new google.maps.Map(
+      mapContainer.nativeElement,
+      mapOptions,
+    );
+    this.map = mapInstance;
+    this.markerService.map = mapInstance;
 
-    this.initializeMarkers();
     this.initializePolygons();
+    await this.initializeMarkers();
   }
 
-  private initializeMarkers(): void {
+  private async initializeMarkers(): Promise<void> {
     if (this.map) {
-      this.markerService.createMarkers(this.map);
+      await this.markerService.createMarkers(this.map);
     }
   }
 
@@ -132,7 +135,12 @@ export class MapService {
   destroyMap(): void {
     this.polygons?.clearPolygons();
     this.polygons = undefined;
+    this.markerService.clearMarkers();
+    this.markerService.map = undefined;
+
+    if (this._map) {
+      google.maps.event.clearInstanceListeners(this._map);
+    }
     this.map = undefined;
   }
 }
-

@@ -30,7 +30,10 @@ export const searchCharMap: Record<string, string> = {
   x: '(?:ks|x)',
 };
 
-const SEARCH_CHAR_REGEX = new RegExp(Object.keys(searchCharMap).join('|'), 'gi');
+const SEARCH_CHAR_REGEX = new RegExp(
+  Object.keys(searchCharMap).join('|'),
+  'gi',
+);
 
 /**
  * Replaces characters in the input string based on the provided character map.
@@ -80,7 +83,7 @@ export function validateInputField(inputField: string): boolean {
   if (!trimmed) {
     return false;
   }
-  return /^[A-Za-z0-9\u00C0-\u017F][A-Za-z0-9\u00C0-\u017F\s./-]*$/.test(
+  return /^[A-Za-z0-9\u00C0-\u017F(][A-Za-z0-9\u00C0-\u017F\s./()-]*$/.test(
     trimmed,
   );
 }
@@ -95,7 +98,10 @@ export function normalizeString(inputValue: string): string {
 
   return inputValue
     .toLowerCase()
-    .replace(CHAR_REPLACEMENT_REGEX, (match) => CHAR_REPLACEMENTS[match] ?? match)
+    .replace(
+      CHAR_REPLACEMENT_REGEX,
+      (match) => CHAR_REPLACEMENTS[match] ?? match,
+    )
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 }

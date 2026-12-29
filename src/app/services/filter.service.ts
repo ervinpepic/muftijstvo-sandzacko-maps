@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Marker } from '../interface/Marker';
+import { closeActiveInfoWindow } from '../styles/marker/marker-events';
 import { getInitialZoomLevel } from '../utils/dynamic-zoom';
 import { normalizeString } from '../utils/input-validators';
 import { MapService } from './map.service';
@@ -27,6 +28,7 @@ export class FilterService {
 
   private boundsTimeoutId?: ReturnType<typeof setTimeout>;
   private resetTimeoutId?: ReturnType<typeof setTimeout>;
+  private singleZoomIdleListener?: google.maps.MapsEventListener;
 
   get filteredMarkers(): google.maps.marker.AdvancedMarkerElement[] {
     return this._filteredMarkers;
@@ -81,11 +83,11 @@ export class FilterService {
       const customData = this.markerService.markerDataMap.get(marker);
       const isVisible = Boolean(
         customData &&
-          this.isVisibleMarker(
-            customData,
-            normalizedSearchTerm,
-            normalizedSelectedName,
-          ),
+        this.isVisibleMarker(
+          customData,
+          normalizedSearchTerm,
+          normalizedSelectedName,
+        ),
       );
 
       marker.map = isVisible ? activeMap : null;
@@ -98,6 +100,8 @@ export class FilterService {
 
     if (visibleMarkers.length > 0) {
       this.fitBoundsAfterDelay(bounds, visibleMarkers.length === 1);
+    } else {
+      closeActiveInfoWindow();
     }
 
     this.filteredMarkers = visibleMarkers;
@@ -137,11 +141,13 @@ export class FilterService {
       return true;
     }
     const normalizedVakufName = this.normalizeSearchTerm(data.vakufName);
-    const parcelNumber = (data.cadastralParcelNumber ?? '').toLowerCase();
+    const normalizedParcel = this.normalizeSearchTerm(
+      data.cadastralParcelNumber,
+    );
 
     return (
       normalizedVakufName.includes(searchTerm) ||
-      parcelNumber.includes(searchTerm)
+      normalizedParcel.includes(searchTerm)
     );
   }
 
@@ -149,11 +155,20 @@ export class FilterService {
     return term ? normalizeString(term.toLowerCase().trim()) : '';
   }
 
+  private clearPendingZoomTimers(): void {
+    clearTimeout(this.boundsTimeoutId);
+    clearTimeout(this.resetTimeoutId);
+    if (this.singleZoomIdleListener) {
+      google.maps.event.removeListener(this.singleZoomIdleListener);
+      this.singleZoomIdleListener = undefined;
+    }
+  }
+
   private fitBoundsAfterDelay(
     bounds: google.maps.LatLngBounds,
     isSingleMarker: boolean,
   ): void {
-    clearTimeout(this.boundsTimeoutId);
+    this.clearPendingZoomTimers();
 
     this.boundsTimeoutId = setTimeout(() => {
       const map = this.mapService.map;
@@ -165,12 +180,20 @@ export class FilterService {
 
       // Prevent Google Maps from zooming to level 21 when only 1 marker matches
       if (isSingleMarker) {
-        google.maps.event.addListenerOnce(map, 'idle', () => {
-          const currentZoom = map.getZoom();
-          if (currentZoom !== undefined && currentZoom > MAX_SINGLE_MARKER_ZOOM) {
-            map.setZoom(MAX_SINGLE_MARKER_ZOOM);
-          }
-        });
+        this.singleZoomIdleListener = google.maps.event.addListenerOnce(
+          map,
+          'idle',
+          () => {
+            this.singleZoomIdleListener = undefined;
+            const currentZoom = map.getZoom();
+            if (
+              currentZoom !== undefined &&
+              currentZoom > MAX_SINGLE_MARKER_ZOOM
+            ) {
+              map.setZoom(MAX_SINGLE_MARKER_ZOOM);
+            }
+          },
+        );
       }
     }, 250);
   }
@@ -178,9 +201,9 @@ export class FilterService {
   hasActiveFilters(): boolean {
     return Boolean(
       this.searchQuery.trim() ||
-        this.selectedVakufType ||
-        this.selectedCity ||
-        this.selectedVakufName,
+      this.selectedVakufType ||
+      this.selectedCity ||
+      this.selectedVakufName,
     );
   }
 
@@ -189,8 +212,8 @@ export class FilterService {
       return;
     }
 
-    clearTimeout(this.boundsTimeoutId);
-    clearTimeout(this.resetTimeoutId);
+    this.clearPendingZoomTimers();
+    closeActiveInfoWindow();
 
     const map = this.mapService.map ?? null;
     this.markerService.markers.forEach((marker) => {

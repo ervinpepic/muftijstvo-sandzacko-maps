@@ -6,11 +6,14 @@
   RewriteCond %{HTTP_HOST} ^www\.vakufmape\.org$ [NC]
   RewriteRule ^(.*)$ https://vakufmape.org [L,R=301]
 
-  # 2. Serve existing files and folders directly (images, fonts, JS, CSS, sitemap.xml)
+  # 2. Serve existing files and folders directly
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # 3. Fallback all other routes to Angular index.html
+  # 3. Return 404 for missing static assets instead of index.html
+  RewriteRule \.(js|css|woff2?|ttf|eot|svg|png|jpe?g|webp|ico|json|xml|map)$ - [R=404,L]
+
+  # 4. Fallback all other routes to Angular index.html
   RewriteRule ^ index.html [L]
 </IfModule>

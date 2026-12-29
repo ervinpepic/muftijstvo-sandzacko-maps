@@ -44,6 +44,7 @@ const POLYGON_STYLE: google.maps.PolygonOptions = {
 
 export class PolygonsBoundaries {
   private readonly polygons = new Map<string, google.maps.Polygon>();
+  private readonly zoomCleanupFns: Array<() => void> = [];
 
   constructor(private readonly map: google.maps.Map) {}
 
@@ -59,7 +60,8 @@ export class PolygonsBoundaries {
     for (const item of SANDZAK_POLYGONS) {
       const polygon = this.createPolygon(item.delimiter);
       polygon.setMap(this.map);
-      adjustPolygonVisibilityOnZoom(this.map, polygon);
+      const cleanupZoom = adjustPolygonVisibilityOnZoom(this.map, polygon);
+      this.zoomCleanupFns.push(cleanupZoom);
       this.polygons.set(item.name, polygon);
     }
   }
@@ -83,6 +85,9 @@ export class PolygonsBoundaries {
    * Removes all polygons and cleans up their event listeners.
    */
   clearPolygons(): void {
+    this.zoomCleanupFns.forEach((cleanup) => cleanup());
+    this.zoomCleanupFns.length = 0;
+
     this.polygons.forEach((polygon) => {
       google.maps.event.clearInstanceListeners(polygon);
       polygon.setMap(null);
