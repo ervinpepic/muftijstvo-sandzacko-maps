@@ -1,36 +1,6 @@
+import { collection, getDocs, getFirestore } from 'firebase/firestore';
 import { MapPolygonGMP } from '../interface/Polygon';
 import { adjustPolygonVisibilityOnZoom } from '../utils/dynamic-zoom';
-import { andrijevicaPolygonDelimiter } from './sandzak/andrijevica';
-import { beranePolygonDelimiter } from './sandzak/berane';
-import { bijeloPoljePolygonDelimiter } from './sandzak/bijeloPolje';
-import { gusinjePolygonDelimiter } from './sandzak/gusinje';
-import { novaVarosPolygonDelimiter } from './sandzak/novaVaros';
-import { noviPazarPolygonDelimiter } from './sandzak/noviPazar';
-import { petnjicaPolygonDelimiter } from './sandzak/petnjica';
-import { plavPolygonDelimiter } from './sandzak/plav';
-import { pljevljaPolygonDelimiter } from './sandzak/pljevlja';
-import { pribojPolygonDelimiter } from './sandzak/priboj';
-import { prijepoljePolygonDelimiter } from './sandzak/prijepolje';
-import { rozajePolygonDelimiter } from './sandzak/rozaje';
-import { sjenicaPolygonDelimiter } from './sandzak/sjenica';
-import { tutinPolygonDelimiter } from './sandzak/tutin';
-
-const SANDZAK_POLYGONS: readonly MapPolygonGMP[] = [
-  { delimiter: noviPazarPolygonDelimiter, name: 'noviPazarPolygon' },
-  { delimiter: tutinPolygonDelimiter, name: 'tutinPolygon' },
-  { delimiter: sjenicaPolygonDelimiter, name: 'sjenicaPolygon' },
-  { delimiter: novaVarosPolygonDelimiter, name: 'novaVarosPolygon' },
-  { delimiter: prijepoljePolygonDelimiter, name: 'prijepoljePolygon' },
-  { delimiter: pribojPolygonDelimiter, name: 'pribojPolygon' },
-  { delimiter: rozajePolygonDelimiter, name: 'rozajePolygon' },
-  { delimiter: beranePolygonDelimiter, name: 'beranePolygon' },
-  { delimiter: petnjicaPolygonDelimiter, name: 'petnjicaPolygon' },
-  { delimiter: andrijevicaPolygonDelimiter, name: 'andrijevicaPolygon' },
-  { delimiter: bijeloPoljePolygonDelimiter, name: 'bijeloPoljePolygon' },
-  { delimiter: plavPolygonDelimiter, name: 'plavPolygon' },
-  { delimiter: pljevljaPolygonDelimiter, name: 'pljevljaPolygon' },
-  { delimiter: gusinjePolygonDelimiter, name: 'gusinjePolygon' },
-];
 
 const POLYGON_STYLE: google.maps.PolygonOptions = {
   geodesic: true,
@@ -42,27 +12,97 @@ const POLYGON_STYLE: google.maps.PolygonOptions = {
   fillOpacity: 0.25,
 };
 
+const CACHE_KEY = 'vakuf_sandzak_polygons_v1';
+const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dana
+
+interface CachedPolygons {
+  timestamp: number;
+  data: MapPolygonGMP[];
+}
+
 export class PolygonsBoundaries {
   private readonly polygons = new Map<string, google.maps.Polygon>();
   private readonly zoomCleanupFns: Array<() => void> = [];
+  private isDestroyed = false;
 
   constructor(private readonly map: google.maps.Map) {}
 
   /**
-   * Draws all municipality boundary polygons on the map (idempotent).
+   * Fetches municipality polygons (from cache or Firestore) and draws them on the map.
    */
-  drawPolygons(): void {
+  async drawPolygons(): Promise<void> {
     if (this.polygons.size > 0) {
       this.setAllVisible(true);
       return;
     }
 
-    for (const item of SANDZAK_POLYGONS) {
+    const polygonData = await this.loadPolygonsData();
+
+    // Ako je mapa uništena dok su se podaci učitavali, prekini
+    if (this.isDestroyed) {
+      return;
+    }
+
+    for (const item of polygonData) {
       const polygon = this.createPolygon(item.delimiter);
       polygon.setMap(this.map);
       const cleanupZoom = adjustPolygonVisibilityOnZoom(this.map, polygon);
       this.zoomCleanupFns.push(cleanupZoom);
       this.polygons.set(item.name, polygon);
+    }
+  }
+
+  /**
+   * Loads polygons from localStorage cache if fresh, otherwise fetches from Firestore.
+   */
+  private async loadPolygonsData(): Promise<MapPolygonGMP[]> {
+    try {
+      const cachedRaw = localStorage.getItem(CACHE_KEY);
+      if (cachedRaw) {
+        const parsed: CachedPolygons = JSON.parse(cachedRaw);
+        if (
+          Array.isArray(parsed.data) &&
+          parsed.data.length > 0 &&
+          Date.now() - parsed.timestamp < CACHE_TTL_MS
+        ) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignoriši greške sa localStorage (npr. private browsing ili pun keš)
+    }
+
+    try {
+      const db = getFirestore();
+      const snapshot = await getDocs(collection(db, 'polygons'));
+      const fetched: MapPolygonGMP[] = [];
+
+      snapshot.forEach((docSnap) => {
+        const docData = docSnap.data();
+        if (docData?.['name'] && Array.isArray(docData?.['paths'])) {
+          fetched.push({
+            name: docData['name'],
+            delimiter: docData['paths'],
+          });
+        }
+      });
+
+      if (fetched.length > 0) {
+        try {
+          const cachePayload: CachedPolygons = {
+            timestamp: Date.now(),
+            data: fetched,
+          };
+          localStorage.setItem(CACHE_KEY, JSON.stringify(cachePayload));
+        } catch {
+          // Ako localStorage premaši kvotu (5MB), samo nastavi bez keširanja
+        }
+      }
+
+      return fetched;
+    } catch (error) {
+      console.error('Greška pri učitavanju poligona iz Firestore-a:', error);
+      return [];
     }
   }
 
@@ -85,6 +125,7 @@ export class PolygonsBoundaries {
    * Removes all polygons and cleans up their event listeners.
    */
   clearPolygons(): void {
+    this.isDestroyed = true;
     this.zoomCleanupFns.forEach((cleanup) => cleanup());
     this.zoomCleanupFns.length = 0;
 

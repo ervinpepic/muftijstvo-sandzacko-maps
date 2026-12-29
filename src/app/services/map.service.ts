@@ -102,8 +102,10 @@ export class MapService {
     this.map = mapInstance;
     this.markerService.map = mapInstance;
 
-    this.initializePolygons();
-    await this.initializeMarkers();
+   await Promise.all([
+      this.initializePolygons(),
+      this.initializeMarkers(),
+    ]);
   }
 
   private async initializeMarkers(): Promise<void> {
@@ -112,11 +114,11 @@ export class MapService {
     }
   }
 
-  private initializePolygons(): void {
+  private async initializePolygons(): Promise<void> {
     if (this.map) {
       this.polygons?.clearPolygons();
       this.polygons = new PolygonsBoundaries(this.map);
-      this.polygons.drawPolygons();
+      await this.polygons.drawPolygons();
     }
   }
 
