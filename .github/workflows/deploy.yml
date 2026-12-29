@@ -1,0 +1,50 @@
+name: Build and Deploy to cPanel
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create environment files
+        env:
+          ENV_PROD_TS: ${{ secrets.ENV_PROD_TS }}
+        run: |
+          mkdir -p src/environments
+          printf '%s\n' "$ENV_PROD_TS" > src/environments/environment.prod.ts
+          cp src/environments/environment.prod.ts src/environments/environment.ts
+
+      - name: Build Angular production app
+        run: npm run build
+
+      - name: Deploy to cPanel via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./dist/muftijstvo-sandzacko-maps/browser/
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            .htaccess
+            .well-known/**
+            cgi-bin/**
