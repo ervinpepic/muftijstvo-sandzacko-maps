@@ -32,37 +32,48 @@ export class SelectComponent implements OnInit {
   protected readonly vakufObjectTypes = signal<string[]>([]);
   protected readonly vakufCities = signal<string[]>([]);
 
+  /** Gets the selected waqf type filter. */
   get selectedVakufType(): string | null {
     return this.filterService.selectedVakufType;
   }
+  /** Sets the selected waqf type filter. */
   set selectedVakufType(value: string | null) {
     this.filterService.selectedVakufType = value ?? null;
   }
 
+  /** Gets the selected city filter. */
   get selectedCity(): string | null {
     return this.filterService.selectedCity;
   }
+  /** Sets the selected city filter. */
   set selectedCity(value: string | null) {
     this.filterService.selectedCity = value ?? null;
   }
 
+  /** Gets the selected waqf name filter. */
   get selectedVakufName(): string | null {
     return this.filterService.selectedVakufName;
   }
+  /** Sets the selected waqf name filter. */
   set selectedVakufName(value: string | null) {
     this.filterService.selectedVakufName = value ?? null;
   }
 
+  /** Determines whether any dropdown filter is active. */
   protected get hasActiveFilters(): boolean {
     return Boolean(
       this.selectedVakufType || this.selectedCity || this.selectedVakufName,
     );
   }
 
+  /** Determines whether the current viewport uses desktop dropdown behavior. */
   private get isDesktop(): boolean {
     return typeof window !== 'undefined' && window.innerWidth >= 1024;
   }
 
+  /**
+   * Loads the available city and waqf type options.
+   */
   ngOnInit(): void {
     try {
       this.vakufCities.set(this.markerService.getVakufCities() ?? []);
@@ -72,6 +83,9 @@ export class SelectComponent implements OnInit {
     }
   }
 
+  /**
+   * Applies active filters and refreshes the available waqf name options.
+   */
   protected filterMarkersNames(): void {
     try {
       this.filterService.filterMarkers(this.markerService.markers);
@@ -89,6 +103,8 @@ export class SelectComponent implements OnInit {
   /**
    * Ensures the "Naziv vakufa" dropdown is populated even if clicked directly
    * before choosing a type or city.
+   *
+   * @remarks Refreshes names only when the current options list is empty.
    */
   protected ensureVakufNamesPopulated(): void {
     if (this.filteredMarkersNames().length === 0) {
@@ -96,6 +112,9 @@ export class SelectComponent implements OnInit {
     }
   }
 
+  /**
+   * Refreshes waqf names based on the active city and type selections.
+   */
   private refreshAvailableVakufNames(): void {
     const availableNames = new Set<string>();
 
@@ -117,6 +136,11 @@ export class SelectComponent implements OnInit {
     );
   }
 
+  /**
+   * Handles a waqf type selection and opens the city dropdown on desktop.
+   *
+   * @param value The selected waqf type, or `null` when cleared.
+   */
   protected handleVakufTypeChange(value: string | null): void {
     this.closeAllDropdowns();
     if (value && this.isDesktop) {
@@ -124,6 +148,11 @@ export class SelectComponent implements OnInit {
     }
   }
 
+  /**
+   * Handles a city selection and opens the waqf name dropdown on desktop.
+   *
+   * @param value The selected city, or `null` when cleared.
+   */
   protected handleCityChange(value: string | null): void {
     this.closeAllDropdowns();
     if (value && this.isDesktop) {
@@ -131,10 +160,16 @@ export class SelectComponent implements OnInit {
     }
   }
 
+  /**
+   * Closes all dropdowns after a waqf name selection changes.
+   */
   protected handleMarkersNamesChange(): void {
     this.closeAllDropdowns();
   }
 
+  /**
+   * Clears every dropdown filter and restores the initial map view.
+   */
   protected resetAllFilters(): void {
     this.selectedVakufType = null;
     this.selectedCity = null;
@@ -144,6 +179,9 @@ export class SelectComponent implements OnInit {
     this.filterService.resetMapToInitialState();
   }
 
+  /**
+   * Closes every open filter dropdown.
+   */
   private closeAllDropdowns(): void {
     const types = this.openVakufTypes();
     const cities = this.openCities();

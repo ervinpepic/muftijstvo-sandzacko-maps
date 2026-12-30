@@ -11,6 +11,10 @@ interface ScoredSuggestion {
 /**
  * Generates unique, relevance-sorted autocomplete suggestions from filtered markers
  * by matching normalized waqf names and cadastral parcel numbers.
+ *
+ * @param filteredMarkers The markers to derive suggestions from.
+ * @param searchQuery The normalized search text entered by the user.
+ * @returns Unique suggestion labels sorted by relevance.
  */
 export function generateSearchSuggestions(
   filteredMarkers: readonly Marker[],
@@ -80,6 +84,14 @@ export function generateSearchSuggestions(
   }
 }
 
+/**
+ * Compares two scored suggestions to determine their relevance order.
+ *
+ * @param a The first suggestion to compare.
+ * @param b The second suggestion to compare.
+ * @param normalizedQuery The normalized search query.
+ * @returns A negative value when `a` should precede `b`, or a positive value when `b` should precede `a`.
+ */
 function compareSuggestions(
   a: ScoredSuggestion,
   b: ScoredSuggestion,

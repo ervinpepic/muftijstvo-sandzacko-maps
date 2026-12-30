@@ -26,12 +26,20 @@ export class NavbarComponent {
       return;
     }
 
+    /**
+     * Closes the mobile menu when the Escape key is pressed.
+     *
+     * @param event The keyboard event that triggered the close check.
+     */
     const handleKeydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         this.closeMenu();
       }
     };
 
+    /**
+     * Closes the mobile menu when the viewport reaches desktop width.
+     */
     const handleResize = () => {
       if (window.innerWidth >= 1024) {
         this.closeMenu();
@@ -47,14 +55,25 @@ export class NavbarComponent {
     });
   });
 
+  /**
+   * Toggles visibility of the mobile navigation menu.
+   */
   toggleMenu(): void {
     this.isMenuOpen.update((open) => !open);
   }
 
+  /**
+   * Closes the mobile navigation menu.
+   */
   closeMenu(): void {
     this.isMenuOpen.set(false);
   }
 
+  /**
+   * Prevents the default action, closes the menu, and resets all filters and map state.
+   *
+   * @param event The event triggered by the reset control.
+   */
   resetAppView(event: Event): void {
     event.preventDefault();
     this.closeMenu();

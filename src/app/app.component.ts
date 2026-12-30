@@ -37,6 +37,11 @@ export class AppComponent implements OnInit, OnDestroy {
       return;
     }
 
+    /**
+     * Closes the information popover when a click occurs outside it.
+     *
+     * @param event The mouse event that triggered the outside-click check.
+     */
     const handleClick = (event: MouseEvent) => {
       const wrapperEl = this.infoWrapper()?.nativeElement;
       if (wrapperEl && !wrapperEl.contains(event.target as Node)) {
@@ -44,6 +49,11 @@ export class AppComponent implements OnInit, OnDestroy {
       }
     };
 
+    /**
+     * Closes the information popover when the Escape key is pressed.
+     *
+     * @param event The keyboard event that triggered the close check.
+     */
     const handleKeydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         this.isInfoOpen.set(false);
@@ -59,18 +69,32 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   });
 
+  /**
+   * Initializes the interactive map after the component view is available.
+   *
+   * @returns A promise that resolves when map initialization completes.
+   */
   async ngOnInit(): Promise<void> {
     await this.mapService.initializeMap(this.mapContainer());
   }
 
+  /**
+   * Releases the map resources when the root component is destroyed.
+   */
   ngOnDestroy(): void {
     this.mapService.destroyMap();
   }
 
+  /**
+   * Toggles the visibility of the information popover.
+   */
   protected toggleInfoPopover(): void {
     this.isInfoOpen.update((open) => !open);
   }
 
+  /**
+   * Clears all active filters and restores the map to its initial view.
+   */
   protected resetMapView(): void {
     this.filterService.searchQuery = '';
     this.filterService.selectedCity = null;

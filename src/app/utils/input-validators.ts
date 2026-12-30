@@ -37,6 +37,10 @@ const SEARCH_CHAR_REGEX = new RegExp(
 
 /**
  * Replaces characters in the input string based on the provided character map.
+ *
+ * @param input The text whose characters should be replaced.
+ * @param charMap The character or character-sequence replacements to apply.
+ * @returns The text with matching characters replaced.
  */
 export function substituteChars(
   input: string,
@@ -55,6 +59,9 @@ export function substituteChars(
 
 /**
  * Escapes special regular expression characters in a string.
+ *
+ * @param value The text to escape for use in a regular expression.
+ * @returns The escaped text.
  */
 export function escapeRegExp(value: string): string {
   if (!value) {
@@ -65,6 +72,9 @@ export function escapeRegExp(value: string): string {
 
 /**
  * Checks if the input string is strictly numeric or a cadastral parcel fraction (e.g. "124" or "124/2").
+ *
+ * @param input The text to validate.
+ * @returns `true` when the input contains only digits or a digit fraction.
  */
 export function isNumericInput(input: string): boolean {
   const trimmed = input?.trim();
@@ -77,6 +87,9 @@ export function isNumericInput(input: string): boolean {
 /**
  * Validates whether the search input contains allowed characters:
  * Latin letters (including č, ć, ž, š, đ), numbers, spaces, dots, hyphens, and parcel slashes.
+ *
+ * @param inputField The search text to validate.
+ * @returns `true` when the input contains only allowed characters.
  */
 export function validateInputField(inputField: string): boolean {
   const trimmed = inputField?.trim();
@@ -90,6 +103,9 @@ export function validateInputField(inputField: string): boolean {
 
 /**
  * Normalizes a string to lowercase ASCII-friendly form for accent- and digraph-insensitive search.
+ *
+ * @param inputValue The text to normalize.
+ * @returns The normalized lowercase text.
  */
 export function normalizeString(inputValue: string): string {
   if (!inputValue) {

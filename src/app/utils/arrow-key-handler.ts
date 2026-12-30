@@ -5,6 +5,13 @@ const LIST_ITEM_HEIGHT = 42;
 /**
  * Handles keyboard navigation (ArrowUp, ArrowDown, Home, End, Enter) within a virtual-scrolled suggestions list.
  * Returns the updated active index while keeping the highlighted item visible in the viewport.
+ *
+ * @param keyboardEventKey The keyboard key that triggered navigation.
+ * @param currentIndex The currently active suggestion index.
+ * @param suggestionsList The available search suggestions.
+ * @param onEnter Callback invoked with the selected index when Enter is pressed.
+ * @param viewport The virtual scroll viewport containing the suggestions.
+ * @returns The updated active suggestion index, or `-1` after selection or for an empty list.
  */
 export function handleSearchNavigationKeys(
   keyboardEventKey: string,
@@ -50,6 +57,13 @@ export function handleSearchNavigationKeys(
   }
 }
 
+/**
+ * Scrolls a suggestion into view when it is outside the virtual viewport.
+ *
+ * @param viewport The virtual scroll viewport containing the suggestions.
+ * @param index The index of the suggestion that should remain visible.
+ * @param direction The navigation direction used to handle wraparound scrolling.
+ */
 function scrollSuggestionIntoView(
   viewport: CdkVirtualScrollViewport,
   index: number,

@@ -6,6 +6,8 @@ const DEFAULT_POLYGON_MAX_ZOOM = 11;
 /**
  * Determines the initial zoom level based on viewport width.
  * Uses a wider view on mobile screens so the entire Sandžak region fits comfortably.
+ *
+ * @returns The initial map zoom level for the current viewport.
  */
 export function getInitialZoomLevel(): number {
   if (typeof window === 'undefined') {
@@ -21,6 +23,11 @@ export function getInitialZoomLevel(): number {
  * Automatically hides municipality polygons when zoomed in past `zoomThreshold`
  * so street details and waqf parcels stay uncluttered, and restores them when zooming out.
  * Returns a cleanup function to remove the Google Maps event listener.
+ *
+ * @param map The Google Maps instance whose zoom changes are monitored.
+ * @param polygon The municipality polygon whose visibility is controlled.
+ * @param zoomThreshold The maximum zoom level at which the polygon remains visible.
+ * @returns A cleanup function that removes the zoom event listener.
  */
 export function adjustPolygonVisibilityOnZoom(
   map: google.maps.Map,

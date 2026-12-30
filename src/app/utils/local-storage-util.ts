@@ -6,6 +6,11 @@ interface CachedPayload<T> {
   validityPeriod?: number;
 }
 
+/**
+ * Determines whether browser local storage is available.
+ *
+ * @returns `true` when local storage can be accessed in the current environment.
+ */
 function isStorageAvailable(): boolean {
   return (
     typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
@@ -15,6 +20,10 @@ function isStorageAvailable(): boolean {
 export const StorageUtil = {
   /**
    * Saves serializable data to localStorage with a timestamp and optional TTL.
+   *
+   * @param key The storage key used to identify the cached value.
+   * @param data The serializable value to cache.
+   * @param validityPeriod Optional cache lifetime in milliseconds.
    */
   saveToLocalStorage<T>(key: string, data: T, validityPeriod?: number): void {
     if (!isStorageAvailable()) {
@@ -35,6 +44,10 @@ export const StorageUtil = {
 
   /**
    * Retrieves and validates cached data from localStorage, automatically purging expired or corrupted entries.
+   *
+   * @param key The storage key used to identify the cached value.
+   * @param validityPeriod The cache lifetime to use when no payload-specific lifetime exists.
+   * @returns The cached value, or `null` when it is missing or invalid.
    */
   getFromLocalStorage<T>(
     key: string,
@@ -71,6 +84,11 @@ export const StorageUtil = {
     }
   },
 
+  /**
+   * Removes a single cached value from localStorage.
+   *
+   * @param key The storage key to remove.
+   */
   removeFromLocalStorage(key: string): void {
     if (!isStorageAvailable()) {
       return;
@@ -82,6 +100,9 @@ export const StorageUtil = {
     }
   },
 
+  /**
+   * Removes all values stored by the application in localStorage.
+   */
   clearAll(): void {
     if (!isStorageAvailable()) {
       return;
@@ -93,6 +114,13 @@ export const StorageUtil = {
     }
   },
 
+  /**
+   * Checks whether a cached timestamp is still within its validity period.
+   *
+   * @param timestamp The cache creation timestamp in milliseconds.
+   * @param validityPeriod The cache lifetime in milliseconds.
+   * @returns `true` when the cache is still valid.
+   */
   isCacheValid(
     timestamp: number,
     validityPeriod: number = DEFAULT_CACHE_VALIDITY,

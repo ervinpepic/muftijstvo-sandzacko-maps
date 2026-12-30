@@ -25,10 +25,15 @@ export class PolygonsBoundaries {
   private readonly zoomCleanupFns: Array<() => void> = [];
   private isDestroyed = false;
 
+  /**
+   * Creates a polygon-boundary manager for the supplied Google Map.
+   * @param map The Google Map on which the municipality polygons are displayed.
+   */
   constructor(private readonly map: google.maps.Map) {}
 
   /**
    * Fetches municipality polygons (from cache or Firestore) and draws them on the map.
+   * @returns A promise that resolves after the polygons are drawn or restored.
    */
   async drawPolygons(): Promise<void> {
     if (this.polygons.size > 0) {
@@ -54,6 +59,7 @@ export class PolygonsBoundaries {
 
   /**
    * Loads polygons from localStorage cache if fresh, otherwise fetches from Firestore.
+   * @returns The cached or fetched municipality polygon data, or an empty array on failure.
    */
   private async loadPolygonsData(): Promise<MapPolygonGMP[]> {
     try {
@@ -108,6 +114,8 @@ export class PolygonsBoundaries {
 
   /**
    * Retrieves a specific polygon instance by name (e.g. 'rozajePolygon').
+   * @param name The municipality polygon name to retrieve.
+   * @returns The matching Google Maps polygon, or undefined when it is not loaded.
    */
   getPolygon(name: string): google.maps.Polygon | undefined {
     return this.polygons.get(name);
@@ -115,6 +123,8 @@ export class PolygonsBoundaries {
 
   /**
    * Toggles visibility of all municipality polygons on the map.
+   * @param visible True to show all polygons; false to hide them.
+   * @returns Nothing.
    */
   setAllVisible(visible: boolean): void {
     const targetMap = visible ? this.map : null;
@@ -123,6 +133,7 @@ export class PolygonsBoundaries {
 
   /**
    * Removes all polygons and cleans up their event listeners.
+   * @returns Nothing.
    */
   clearPolygons(): void {
     this.isDestroyed = true;
@@ -136,6 +147,11 @@ export class PolygonsBoundaries {
     this.polygons.clear();
   }
 
+  /**
+   * Creates a Google Maps polygon from a set of geographic paths.
+   * @param paths The latitude and longitude coordinates that form the polygon boundary.
+   * @returns A configured Google Maps polygon instance.
+   */
   private createPolygon(
     paths: google.maps.LatLngLiteral[],
   ): google.maps.Polygon {

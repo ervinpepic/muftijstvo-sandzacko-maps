@@ -7,6 +7,12 @@ export interface ParagraphDetail {
   isHtml?: boolean;
 }
 
+/**
+ * Escapes HTML-special characters in a value to prevent unsafe HTML output.
+ *
+ * @param value The text or numeric value to escape.
+ * @returns The escaped string, or an empty string for nullish values.
+ */
 function escapeHtml(value: string | number | null | undefined): string {
   if (value === null || value === undefined) {
     return '';
@@ -19,11 +25,23 @@ function escapeHtml(value: string | number | null | undefined): string {
     .replace(/'/g, '&#39;');
 }
 
+/**
+ * Formats a text value as escaped HTML or supplies a fallback label.
+ *
+ * @param value The text or numeric value to format.
+ * @returns The escaped value or "Nema podatka" when empty.
+ */
 function formatText(value: string | number | null | undefined): string {
   const str = value !== null && value !== undefined ? String(value).trim() : '';
   return str ? escapeHtml(str) : 'Nema podatka';
 }
 
+/**
+ * Formats a waqf founding year with a fallback label.
+ *
+ * @param year The founding year or other founding date value.
+ * @returns The escaped year with a Bosnian-year suffix, or "Nema datum".
+ */
 function formatYearFounded(year: string | number | null | undefined): string {
   const str = year !== null && year !== undefined ? String(year).trim() : '';
   if (!str) {
@@ -33,6 +51,12 @@ function formatYearFounded(year: string | number | null | undefined): string {
   return `${escapeHtml(cleanYear)}. god.`;
 }
 
+/**
+ * Formats an area value with square-meter markup.
+ *
+ * @param area The area size to format.
+ * @returns The formatted area content and whether it contains HTML.
+ */
 function formatAreaSize(area: string | number | null | undefined): {
   content: string;
   isHtml: boolean;
@@ -49,6 +73,12 @@ function formatAreaSize(area: string | number | null | undefined): {
 
 /**
  * Generates a clean, scannable metadata row with an icon badge, label, and value.
+ *
+ * @param icon The Material Symbols icon name.
+ * @param title The metadata label.
+ * @param content The formatted metadata value.
+ * @param _isHtml Reserved content-format flag.
+ * @returns An HTML string for a styled metadata row.
  */
 export const createParagraphHTML = (
   icon: string,
@@ -112,6 +142,9 @@ export const createParagraphHTML = (
 
 /**
  * Constructs metadata detail items for a given waqf marker.
+ *
+ * @param marker The marker whose metadata details are generated.
+ * @returns The formatted paragraph detail items.
  */
 export const getParagraphDetails = (marker: Marker): ParagraphDetail[] => {
   const area = formatAreaSize(marker.areaSize);

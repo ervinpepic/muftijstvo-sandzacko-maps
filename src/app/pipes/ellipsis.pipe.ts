@@ -8,6 +8,12 @@ export class EllipsisPipe implements PipeTransform {
   /**
    * Truncates a string and appends a suffix when it exceeds `maxLength`.
    * Optionally avoids cutting mid-word and trims trailing spaces/punctuation.
+   *
+   * @param value The text to truncate.
+   * @param maxLength The maximum length of the returned truncated text.
+   * @param suffix The text appended after truncation.
+   * @param preserveWords Whether truncation should avoid cutting a word.
+   * @returns The trimmed original text or a truncated text with the suffix.
    */
   transform(
     value: string | null | undefined,

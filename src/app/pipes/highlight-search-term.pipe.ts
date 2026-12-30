@@ -9,6 +9,10 @@ export class HighlightSearchTermPipe implements PipeTransform {
   /**
    * Highlights matching search terms (including Bosnian diacritic variants)
    * safely after escaping HTML entities.
+   *
+   * @param value The text in which matching terms should be highlighted.
+   * @param searchTerm The term to find within the text.
+   * @returns Escaped HTML containing marked search matches.
    */
   transform(
     value: string | null | undefined,
@@ -46,6 +50,12 @@ export class HighlightSearchTermPipe implements PipeTransform {
     }
   }
 
+  /**
+   * Escapes HTML-special characters in a text value.
+   *
+   * @param str The text to escape.
+   * @returns The text with HTML-special characters encoded.
+   */
   private escapeHtml(str: string): string {
     return str
       .replace(/&/g, '&amp;')

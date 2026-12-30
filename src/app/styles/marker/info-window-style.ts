@@ -4,6 +4,12 @@ import {
   getParagraphDetails,
 } from './paragraph-base-style';
 
+/**
+ * Escapes HTML-special characters in a string value.
+ *
+ * @param value The text to escape.
+ * @returns The escaped string, or an empty string for missing values.
+ */
 function escapeHtml(value: string | null | undefined): string {
   if (!value) {
     return '';
@@ -16,6 +22,12 @@ function escapeHtml(value: string | null | undefined): string {
     .replace(/'/g, '&#39;');
 }
 
+/**
+ * Builds a Google Maps directions URL for a marker position.
+ *
+ * @param position The latitude and longitude of the destination.
+ * @returns A Google Maps directions URL, or an empty string for invalid positions.
+ */
 function buildDirectionsUrl(
   position?: google.maps.LatLngLiteral | google.maps.LatLng | null,
 ): string {
@@ -40,11 +52,24 @@ function buildDirectionsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
+/**
+ * Builds an email link for submitting a better waqf photograph.
+ *
+ * @param vakufName The name included in the email subject.
+ * @returns A mailto URL with an encoded subject.
+ */
 function buildMailtoUrl(vakufName?: string): string {
   const subject = encodeURIComponent(`Fotografija vakufa: ${vakufName ?? ''}`);
   return `mailto:dev.ervinpepic@gmail.com?subject=${subject}`;
 }
 
+/**
+ * Generates the HTML content for a marker information window.
+ *
+ * @param marker The waqf marker whose details are rendered.
+ * @param isMobile Whether the window should use mobile-optimized dimensions.
+ * @returns An HTML string for the marker information window.
+ */
 export function infoWindowStyle(marker: Marker, isMobile = false): string {
   const isMosque = marker.vakufType === 'Džamija';
   const safeName = escapeHtml(marker.vakufName);

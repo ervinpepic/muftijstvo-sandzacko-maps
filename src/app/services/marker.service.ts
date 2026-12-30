@@ -29,30 +29,53 @@ export class MarkerService {
   readonly markersCount = signal<number>(0);
   readonly isLoading = signal<boolean>(false);
 
+  /** Gets the current number of available markers. */
   get markersNumber(): number {
     return this.markersCount();
   }
 
+  /**
+   * Gets the available waqf object type labels.
+   *
+   * @returns The waqf object type values.
+   */
   getVakufObjectTypes(): string[] {
     return Object.values(VakufObjectType);
   }
 
+  /**
+   * Gets the available Sandzak city labels.
+   *
+   * @returns The Sandzak city values.
+   */
   getVakufCities(): string[] {
     return Object.values(SandzakCity);
   }
 
+  /**
+   * Saves waqf marker data to the local storage cache.
+   *
+   * @param markerData The marker data to cache.
+   */
   private saveMarkerDataToLocalStorage(markerData: Marker[]): void {
     if (markerData.length > 0) {
       StorageUtil.saveToLocalStorage(CACHE_KEY, markerData);
     }
   }
 
+  /**
+   * Retrieves waqf marker data from the local storage cache.
+   *
+   * @returns The cached marker data, or `null` when unavailable.
+   */
   private getMarkerDataFromLocalStorage(): Marker[] | null {
     return StorageUtil.getFromLocalStorage<Marker[]>(CACHE_KEY);
   }
 
   /**
    * Fetches marker data from localStorage cache or Firestore.
+   *
+   * @returns The cached or fetched marker data, or an empty array on failure.
    */
   async getMarkers(): Promise<Marker[]> {
     const cachedData = this.getMarkerDataFromLocalStorage();
@@ -80,6 +103,9 @@ export class MarkerService {
 
   /**
    * Clears existing markers and renders all waqf markers on the map.
+   *
+   * @param map The Google Map on which markers are created.
+   * @returns A promise that resolves after marker creation completes.
    */
   async createMarkers(map: google.maps.Map): Promise<void> {
     this.clearMarkers();
@@ -110,6 +136,14 @@ export class MarkerService {
     }
   }
 
+  /**
+   * Creates an advanced marker element and registers its interactions.
+   *
+   * @param AdvancedMarkerElement The advanced marker constructor.
+   * @param markerData The data represented by the marker.
+   * @param map The Google Map that contains the marker.
+   * @returns The configured advanced marker element.
+   */
   private buildMarker(
     AdvancedMarkerElement: typeof google.maps.marker.AdvancedMarkerElement,
     markerData: Marker,
@@ -138,6 +172,9 @@ export class MarkerService {
     return marker;
   }
 
+  /**
+   * Removes all rendered markers and clears their associated data.
+   */
   clearMarkers(): void {
     this.markers.forEach((marker) => {
       google.maps.event.clearInstanceListeners(marker);

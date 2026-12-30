@@ -28,22 +28,31 @@ export class MapService {
   private polygons?: PolygonsBoundaries;
   private apiLoadPromise?: Promise<void>;
 
+  /** Gets the active Google Map instance. */
   get map(): google.maps.Map | undefined {
     return this._map;
   }
 
+  /**
+   * Updates the active Google Map instance across service state streams.
+   *
+   * @param value The map instance to expose, or `undefined` when it is destroyed.
+   */
   set map(value: google.maps.Map | undefined) {
     this._map = value;
     this.mapSignal.set(value);
     this._map$.next(value);
   }
 
+  /** Gets an observable of the active Google Map instance. */
   get map$(): Observable<google.maps.Map | undefined> {
     return this._map$.asObservable();
   }
 
   /**
    * Loads the Google Maps & Advanced Marker libraries once.
+   *
+   * @returns A promise that resolves after the required libraries are loaded.
    */
   private loadGoogleMapsAPI(): Promise<void> {
     if (!this.apiLoadPromise) {
@@ -64,6 +73,9 @@ export class MapService {
 
   /**
    * Initializes the Google Map instance, markers, and municipality boundaries.
+   *
+   * @param mapContainer The element in which the Google Map is rendered.
+   * @returns A promise that resolves after initialization completes or fails.
    */
   async initializeMap(mapContainer: ElementRef<HTMLElement>): Promise<void> {
     try {
@@ -75,6 +87,12 @@ export class MapService {
     }
   }
 
+  /**
+   * Creates and configures the Google Map instance.
+   *
+   * @param mapContainer The element in which the Google Map is rendered.
+   * @returns A promise that resolves after polygons and markers are initialized.
+   */
   private async createMap(
     mapContainer: ElementRef<HTMLElement>,
   ): Promise<void> {
@@ -108,12 +126,22 @@ export class MapService {
     ]);
   }
 
+  /**
+   * Creates the advanced markers on the active map.
+   *
+   * @returns A promise that resolves after marker creation completes.
+   */
   private async initializeMarkers(): Promise<void> {
     if (this.map) {
       await this.markerService.createMarkers(this.map);
     }
   }
 
+  /**
+   * Creates municipality boundary polygons on the active map.
+   *
+   * @returns A promise that resolves after polygon initialization completes.
+   */
   private async initializePolygons(): Promise<void> {
     if (this.map) {
       this.polygons?.clearPolygons();
@@ -122,18 +150,36 @@ export class MapService {
     }
   }
 
+  /**
+   * Gets the municipality polygon boundary collection.
+   *
+   * @returns The initialized polygon boundaries, if available.
+   */
   getPolygons(): PolygonsBoundaries | undefined {
     return this.polygons;
   }
 
+  /**
+   * Adds an advanced marker to the active map.
+   *
+   * @param marker The marker to display.
+   */
   addMarker(marker: google.maps.marker.AdvancedMarkerElement): void {
     marker.map = this.map ?? null;
   }
 
+  /**
+   * Removes an advanced marker from the map.
+   *
+   * @param marker The marker to hide.
+   */
   removeMarker(marker: google.maps.marker.AdvancedMarkerElement): void {
     marker.map = null;
   }
 
+  /**
+   * Releases polygons, markers, listeners, and map state held by this service.
+   */
   destroyMap(): void {
     this.polygons?.clearPolygons();
     this.polygons = undefined;

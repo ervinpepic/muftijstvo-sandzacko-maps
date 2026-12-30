@@ -18,6 +18,12 @@ if (typeof Image !== 'undefined') {
   preloadHover.src = HOVER_ICON_PATH;
 }
 
+/**
+ * Adds pointer hover effects to an advanced map marker.
+ *
+ * @param marker The advanced marker element that receives the hover listeners.
+ * @param svgImageElement The marker image whose source and scale are updated.
+ */
 export function markerHoverEffect(
   marker: google.maps.marker.AdvancedMarkerElement,
   svgImageElement: HTMLImageElement,
@@ -53,6 +59,13 @@ export function markerHoverEffect(
   });
 }
 
+/**
+ * Centers a marker's info window in the viewport by panning to its position.
+ *
+ * @param map The Google Maps instance to pan.
+ * @param position The target map position.
+ * @param offsetY The vertical pan offset applied after the map becomes idle.
+ */
 function centerInfoWindowInViewport(
   map: google.maps.Map,
   position: google.maps.LatLng | google.maps.LatLngLiteral,
@@ -71,6 +84,13 @@ function centerInfoWindowInViewport(
   });
 }
 
+/**
+ * Registers the click behavior for an advanced map marker.
+ *
+ * @param marker The advanced marker that opens the information window.
+ * @param map The Google Maps instance containing the marker.
+ * @param markerData The waqf data displayed in the information window.
+ */
 export function markerClickListener(
   marker: google.maps.marker.AdvancedMarkerElement,
   map: google.maps.Map,
@@ -133,6 +153,9 @@ export function markerClickListener(
   });
 }
 
+/**
+ * Closes the active shared information window and cancels pending pan behavior.
+ */
 export function closeActiveInfoWindow(): void {
   if (activePanIdleListener) {
     google.maps.event.removeListener(activePanIdleListener);

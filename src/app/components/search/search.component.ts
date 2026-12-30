@@ -61,6 +61,11 @@ export class SearchComponent implements OnInit {
       return;
     }
 
+    /**
+     * Hides the suggestions dropdown when the click target is outside the component.
+     *
+     * @param event The document click event.
+     */
     const handleDocumentClick = (event: MouseEvent) => {
       if (!this.hostEl.nativeElement.contains(event.target as Node)) {
         this.isSuggestionsVisible.set(false);
@@ -71,18 +76,24 @@ export class SearchComponent implements OnInit {
     onCleanup(() => document.removeEventListener('click', handleDocumentClick));
   });
 
+  /** Gets the shared text search query. */
   get searchQuery(): string {
     return this.filterService.searchQuery;
   }
 
+  /** Updates the shared text search query. */
   set searchQuery(value: string) {
     this.filterService.searchQuery = value;
   }
 
+  /** Determines whether the current search query has non-whitespace text. */
   protected get hasActiveQuery(): boolean {
     return this.searchQuery.trim().length > 0;
   }
 
+  /**
+   * Initializes immediate filtering and debounced suggestion subscriptions.
+   */
   ngOnInit(): void {
     // Immediate map marker filtering on input change
     this.searchQueryChanges
@@ -117,12 +128,18 @@ export class SearchComponent implements OnInit {
       });
   }
 
+  /**
+   * Shows the existing suggestions dropdown when the search input receives focus.
+   */
   protected onInputFocus(): void {
     if (this.searchSuggestionsList().length > 0 && this.hasActiveQuery) {
       this.isSuggestionsVisible.set(true);
     }
   }
 
+  /**
+   * Clears the search query and restores or filters the map as appropriate.
+   */
   protected clearSearch(): void {
     this.searchQuery = '';
     this.selectedNumberOfMarkers.set(undefined);
@@ -135,6 +152,9 @@ export class SearchComponent implements OnInit {
     }
   }
 
+  /**
+   * Applies the active filters to map markers and updates the result count.
+   */
   private filterMarkers(): void {
     try {
       const filteredMarkers = this.filterService.filterMarkers(
@@ -146,6 +166,11 @@ export class SearchComponent implements OnInit {
     }
   }
 
+  /**
+   * Generates relevance-sorted suggestions from the currently filtered markers.
+   *
+   * @param inputValue The validated search text.
+   */
   private generateSuggestions(inputValue: string): void {
     const filteredMarkerData = this.filterService.filteredMarkers
       .map((marker) => this.markerService.markerDataMap.get(marker))
@@ -162,12 +187,22 @@ export class SearchComponent implements OnInit {
     this.isSuggestionsVisible.set(true);
   }
 
+  /**
+   * Applies a selected autocomplete suggestion and refreshes the map.
+   *
+   * @param suggestion The selected suggestion label.
+   */
   protected selectSearchSuggestion(suggestion: string): void {
     this.updateSearchQuery(suggestion);
     this.resetSuggestions();
     this.filterMarkers();
   }
 
+  /**
+   * Converts a suggestion label into the text search query.
+   *
+   * @param inputValue The selected suggestion label.
+   */
   private updateSearchQuery(inputValue: string): void {
     const trimmed = inputValue.trim();
     if (!trimmed) {
@@ -178,6 +213,9 @@ export class SearchComponent implements OnInit {
       trimmed.includes(' • ') && parcelPart ? parcelPart : trimmed;
   }
 
+  /**
+   * Clears autocomplete state and hides the suggestions dropdown.
+   */
   private resetSuggestions(): void {
     this.searchSuggestionsList.set([]);
     this.selectedSuggestionIndex.set(-1);
@@ -185,6 +223,12 @@ export class SearchComponent implements OnInit {
     this.isSuggestionsVisible.set(false);
   }
 
+  /**
+   * Handles keyboard navigation and selection within the suggestion dropdown.
+   *
+   * @param event The keyboard event from the search input.
+   * @param index An optional explicit suggestion index.
+   */
   protected handleSearchNavigationKeys(
     event: KeyboardEvent,
     index?: number,
